@@ -11,6 +11,8 @@ import {
   Pressable,
   ActivityIndicator,
   Modal,
+  KeyboardAvoidingView,
+  Platform,
 } from 'react-native';
 import { useRouter } from 'expo-router';
 import { useAuth } from '../../src/context/AuthContext';
@@ -87,7 +89,7 @@ function PrivacyPolicyModal({ visible, onClose }: { visible: boolean; onClose: (
 export default function LandlordSignUpScreen() {
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
-  const [phone, setPhone] = useState('');
+  const [phone, setPhone] = useState('+254');
   const [idNumber, setIdNumber] = useState('');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
@@ -184,7 +186,11 @@ export default function LandlordSignUpScreen() {
     <View style={styles.container}>
       {isMobile ? (
         // ── MOBILE STACKED LAYOUT ──
-        <ScrollView style={styles.mobileScrollView} keyboardShouldPersistTaps="handled">
+        <KeyboardAvoidingView
+          behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+          style={{ flex: 1 }}
+        >
+          <ScrollView style={styles.mobileScrollView} keyboardShouldPersistTaps="handled">
           <View style={styles.mobileTopHeader}>
             <TouchableOpacity style={styles.mobileBackBtn} onPress={() => router.back()}>
               <Ionicons name="arrow-back" size={24} color="#FFFFFF" />
@@ -344,6 +350,7 @@ export default function LandlordSignUpScreen() {
             </Animated.View>
           </View>
         </ScrollView>
+        </KeyboardAvoidingView>
       ) : (
         // ── DESKTOP SPLIT LAYOUT ──
         <View style={styles.splitScreenContainer}>
@@ -528,27 +535,27 @@ export default function LandlordSignUpScreen() {
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: '#FFFFFF' },
+  container: { flex: 1, backgroundColor: '#FBF7EF' },
   splitScreenContainer: { flex: 1, flexDirection: 'row' },
   leftPanel: {
     width: '45%',
-    backgroundColor: '#0a0501',
+    backgroundColor: '#0B6B4F',
     justifyContent: 'center',
     alignItems: 'center',
     padding: 40,
   },
-  leftTagline: { color: '#FFFFFF', fontSize: 22, fontWeight: 'bold', marginTop: 20, textAlign: 'center' },
-  leftSubTagline: { color: 'rgba(255,255,255,0.75)', fontSize: 14, marginTop: 8, textAlign: 'center' },
+  leftTagline: { color: '#FBF7EF', fontSize: 22, fontWeight: '600', fontFamily: 'Poppins', marginTop: 20, textAlign: 'center' },
+  leftSubTagline: { color: 'rgba(251,247,239,0.85)', fontSize: 14, marginTop: 8, textAlign: 'center' },
   featureList: { marginTop: 32, width: '100%', gap: 14 },
   featureItem: { flexDirection: 'row', alignItems: 'center', gap: 12 },
-  featureText: { color: 'rgba(255,255,255,0.9)', fontSize: 14 },
-  rightFormPanel: { flex: 1, backgroundColor: '#FFFFFF' },
+  featureText: { color: 'rgba(251,247,239,0.95)', fontSize: 14 },
+  rightFormPanel: { flex: 1, backgroundColor: '#FBF7EF' },
   desktopScrollViewContent: { flexGrow: 1, justifyContent: 'center', alignItems: 'center', padding: 60 },
 
-  mobileScrollView: { flex: 1, backgroundColor: '#FFFFFF' },
+  mobileScrollView: { flex: 1, backgroundColor: '#FBF7EF' },
   mobileTopHeader: {
-    height: 200,
-    backgroundColor: '#0a0501',
+    height: 180,
+    backgroundColor: '#0B6B4F',
     justifyContent: 'center',
     alignItems: 'center',
     position: 'relative',
@@ -556,7 +563,7 @@ const styles = StyleSheet.create({
   mobileBackBtn: { position: 'absolute', left: 20, top: 40, padding: 8 },
   mobileFormSection: {
     flex: 1,
-    backgroundColor: '#FFFFFF',
+    backgroundColor: '#FBF7EF',
     borderTopLeftRadius: 20,
     borderTopRightRadius: 20,
     marginTop: -20,
@@ -568,92 +575,92 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
-    backgroundColor: 'rgba(141, 110, 99, 0.1)',
+    backgroundColor: '#DCE9E2',
     borderRadius: 20,
     paddingHorizontal: 12,
     paddingVertical: 6,
     alignSelf: 'flex-start',
     marginBottom: 12,
     borderWidth: 1,
-    borderColor: 'rgba(141, 110, 99, 0.25)',
+    borderColor: '#B2D4C6',
   },
-  landlordBadgeText: { fontSize: 12, fontWeight: '600', color: '#0a0501' },
+  landlordBadgeText: { fontSize: 12, fontWeight: '600', color: '#0B6B4F' },
 
   privacyBanner: {
     flexDirection: 'row',
     alignItems: 'flex-start',
     gap: 10,
-    backgroundColor: 'rgba(141, 110, 99, 0.08)',
+    backgroundColor: '#DCE9E2',
     borderRadius: 10,
     padding: 12,
     borderWidth: 1,
-    borderColor: 'rgba(141, 110, 99, 0.2)',
+    borderColor: '#B2D4C6',
     marginBottom: 16,
   },
-  privacyBannerText: { flex: 1, fontSize: 12, color: '#555555', lineHeight: 18 },
-  privacyBannerLink: { color: '#0a0501', fontWeight: 'bold', textDecorationLine: 'underline' },
+  privacyBannerText: { flex: 1, fontSize: 12, color: '#5B6B64', lineHeight: 18 },
+  privacyBannerLink: { color: '#0B6B4F', fontWeight: '600', textDecorationLine: 'underline' },
 
   idHint: { flexDirection: 'row', alignItems: 'center', gap: 4, marginBottom: 4 },
-  idHintText: { fontSize: 11, color: '#0a0501' },
-  inputWrapperHighlight: { borderColor: 'rgba(141,110,99,0.4)', backgroundColor: 'rgba(141,110,99,0.04)' },
+  idHintText: { fontSize: 11, color: '#0B6B4F' },
+  inputWrapperHighlight: { borderColor: '#B2D4C6', backgroundColor: '#DCE9E2' },
 
   headerBlock: { marginBottom: 16 },
-  heading: { fontSize: 26, fontWeight: 'bold', color: '#1A1A1A' },
-  subheading: { fontSize: 14, color: '#888888', marginTop: 4 },
-  label: { fontSize: 13, fontWeight: '600', color: '#1A1A1A', marginTop: 14, marginBottom: 6 },
+  heading: { fontSize: 26, fontWeight: '600', fontFamily: 'Poppins', color: '#16231E' },
+  subheading: { fontSize: 14, color: '#5B6B64', marginTop: 4 },
+  label: { fontSize: 13, fontWeight: '600', color: '#16231E', marginTop: 14, marginBottom: 6 },
   inputWrapper: {
     flexDirection: 'row',
     alignItems: 'center',
     borderWidth: 1.5,
-    borderColor: '#E8E0D8',
-    borderRadius: 10,
+    borderColor: '#E6DFD0',
+    borderRadius: 12,
     paddingHorizontal: 16,
-    height: 52,
-    backgroundColor: '#FAFAFA',
+    height: 50,
+    backgroundColor: '#FFFFFF',
   },
-  inputWrapperFocused: { borderColor: '#0a0501', backgroundColor: '#FFFFFF' },
-  textInput: { flex: 1, marginLeft: 10, fontSize: 14, color: '#1A1A1A' },
+  inputWrapperFocused: { borderColor: '#0B6B4F', backgroundColor: '#FFFFFF' },
+  textInput: { flex: 1, marginLeft: 10, fontSize: 14, color: '#16231E' },
   eyeBtn: { padding: SPACING.xs },
   checkboxRow: { flexDirection: 'row', alignItems: 'flex-start', marginTop: 18, marginBottom: 24 },
   checkbox: {
     width: 18,
     height: 18,
     borderWidth: 1.5,
-    borderColor: '#E8E0D8',
+    borderColor: '#E6DFD0',
     borderRadius: 4,
-    backgroundColor: '#FAFAFA',
+    backgroundColor: '#FFFFFF',
     justifyContent: 'center',
     alignItems: 'center',
     marginRight: 10,
     marginTop: 2,
   },
-  checkboxChecked: { backgroundColor: '#0a0501', borderColor: '#0a0501' },
-  checkboxText: { flex: 1, fontSize: 12, color: '#555555', lineHeight: 18 },
-  checkboxSubText: { fontSize: 11, color: '#888888', fontStyle: 'italic' },
-  linkText: { fontSize: 12, color: '#0a0501', fontWeight: 'bold' },
+  checkboxChecked: { backgroundColor: '#0B6B4F', borderColor: '#0B6B4F' },
+  checkboxText: { flex: 1, fontSize: 13, color: '#5B6B64', lineHeight: 18 },
+  checkboxSubText: { fontSize: 11, color: '#5B6B64', fontStyle: 'italic' },
+  linkText: { fontSize: 13, color: '#0B6B4F', fontWeight: '600' },
   primaryButton: {
     width: '100%',
-    backgroundColor: '#0a0501',
-    height: 54,
-    borderRadius: 10,
+    backgroundColor: '#0B6B4F',
+    height: 50,
+    borderRadius: 12,
     justifyContent: 'center',
     alignItems: 'center',
-    shadowColor: '#0a0501',
+    shadowColor: '#0B6B4F',
     shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.25,
-    shadowRadius: 12,
+    shadowOpacity: 0.15,
+    shadowRadius: 10,
     elevation: 4,
   },
-  primaryButtonText: { color: '#FFFFFF', fontSize: 15, fontWeight: 'bold' },
+  primaryButtonText: { color: '#FBF7EF', fontSize: 15, fontWeight: '600' },
   footerLinkRow: { flexDirection: 'row', justifyContent: 'center', alignItems: 'center', marginTop: 16 },
-  footerMutedText: { fontSize: 12, color: '#888888' },
+  footerMutedText: { fontSize: 13, color: '#5B6B64' },
 });
 
 // Modal Styles
 const modal = StyleSheet.create({
   overlay: { flex: 1, backgroundColor: 'rgba(0,0,0,0.6)', justifyContent: 'flex-end' },
   sheet: {
-    backgroundColor: '#FFFFFF',
+    backgroundColor: '#FBF7EF',
     borderTopLeftRadius: 24,
     borderTopRightRadius: 24,
     padding: 24,
@@ -663,13 +670,13 @@ const modal = StyleSheet.create({
   header: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: SPACING.lg },
   closeBtn: {
     padding: SPACING.xs,
-    backgroundColor: '#FAFAFA',
+    backgroundColor: '#FFFFFF',
     borderRadius: RADIUS.full,
     borderWidth: 1,
-    borderColor: '#E8E0D8',
+    borderColor: '#E6DFD0',
   },
-  sectionTitle: { color: '#0a0501', marginTop: 16, marginBottom: 4 },
-  policyText: { fontSize: 14, color: '#555555', lineHeight: 22 },
-  primaryBtn: { width: '100%', height: 52, borderRadius: 10, justifyContent: 'center', alignItems: 'center', marginTop: 8 },
-  primaryBtnText: { color: '#FFFFFF', fontWeight: 'bold', fontSize: 15 },
+  sectionTitle: { color: '#16231E', marginTop: 16, marginBottom: 4 },
+  policyText: { fontSize: 14, color: '#5B6B64', lineHeight: 22 },
+  primaryBtn: { width: '100%', height: 48, borderRadius: 12, justifyContent: 'center', alignItems: 'center', marginTop: 8, backgroundColor: '#0B6B4F' },
+  primaryBtnText: { color: '#FBF7EF', fontWeight: '600', fontSize: 15 },
 });

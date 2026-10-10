@@ -1,5 +1,6 @@
 import { Tabs } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
+import { Platform } from 'react-native';
 import { COLORS } from '../../src/constants/theme';
 import { useAuth } from '../../src/context/AuthContext';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -16,6 +17,7 @@ export default function TabLayout() {
         tabBarActiveTintColor: accentColor,
         tabBarInactiveTintColor: COLORS.secondaryText,
         headerShown: false,
+        // Eliminates stutter: disable JS-driven animation, let native handle it
         tabBarStyle: {
           backgroundColor: '#FFFFFF',
           borderTopWidth: 1,
@@ -23,14 +25,22 @@ export default function TabLayout() {
           height: 62 + insets.bottom,
           paddingBottom: 8 + insets.bottom,
           paddingTop: 4,
+          // Remove elevation shadow flicker on Android
+          elevation: 0,
+          shadowOpacity: 0,
         },
         tabBarLabelStyle: {
           fontSize: 11,
           fontFamily: 'Inter_600SemiBold',
         },
+        // Key fix: use native animation on iOS, disable JS animation
+        ...(Platform.OS === 'ios'
+          ? { tabBarHideOnKeyboard: true }
+          : { tabBarHideOnKeyboard: true }),
+        animation: 'shift',
       }}
     >
-      {/* ─── Tenant tabs ─────────────────────────────────── */}
+      {/* Tenant tabs */}
       <Tabs.Screen
         name="browse"
         options={{

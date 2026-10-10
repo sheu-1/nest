@@ -213,6 +213,8 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const signOut = async () => {
     await supabase.auth.signOut();
     // Clear onboarding so next user starts fresh
+    await storage.clearOnboarding();
+    setOnboardingCompletedState(false);
     await storage.setRole('tenant');
     setRoleState('tenant');
   };

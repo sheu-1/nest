@@ -1,11 +1,11 @@
 import React, { useState } from 'react';
 import {
-  View,
   StyleSheet,
   TouchableOpacity,
 } from 'react-native';
 import { Text } from './Typography';
-import { COLORS, RADIUS, SPACING } from '../../constants/theme';
+import { useTheme } from '../../hooks/useTheme';
+import { RADIUS, SPACING } from '../../constants/theme';
 import { Ionicons } from '@expo/vector-icons';
 import { CountryPicker } from 'react-native-country-codes-picker';
 
@@ -21,22 +21,31 @@ interface Props {
 }
 
 export const CountryCodePicker: React.FC<Props> = ({ selectedCode, onSelect, containerStyle }) => {
+  const { colors } = useTheme();
   const [show, setShow] = useState(false);
   const [currentFlag, setCurrentFlag] = useState('🇰🇪');
 
   return (
     <>
       <TouchableOpacity
-        style={[styles.pickerButton, containerStyle]}
+        style={[
+          styles.pickerButton,
+          {
+            backgroundColor: colors.surface,
+            borderColor: colors.hairline,
+          },
+          containerStyle,
+        ]}
         onPress={() => setShow(true)}
       >
         <Text style={styles.flag}>{currentFlag}</Text>
-        <Text style={styles.dialCode}>{selectedCode}</Text>
-        <Ionicons name="chevron-down" size={16} color={COLORS.secondaryText} />
+        <Text style={[styles.dialCode, { color: colors.text }]}>{selectedCode}</Text>
+        <Ionicons name="chevron-down" size={16} color={colors.mutedText} />
       </TouchableOpacity>
 
       <CountryPicker
         show={show}
+        lang="en"
         pickerButtonOnPress={(item) => {
           setCurrentFlag(item.flag);
           onSelect({ dial_code: item.dial_code, flag: item.flag });
@@ -44,11 +53,23 @@ export const CountryCodePicker: React.FC<Props> = ({ selectedCode, onSelect, con
         }}
         onBackdropPress={() => setShow(false)}
         style={{
-          modal: { height: 500 },
+          modal: { height: 500, backgroundColor: colors.surface },
           textInput: {
             paddingLeft: 15,
             paddingRight: 15,
             height: 48,
+            backgroundColor: colors.surfaceAlt,
+            color: colors.text,
+          },
+          countryButtonStyles: {
+            backgroundColor: colors.surface,
+            borderColor: colors.hairline,
+          },
+          dialCode: {
+            color: colors.text,
+          },
+          countryName: {
+            color: colors.text,
           },
         }}
       />
@@ -60,9 +81,7 @@ const styles = StyleSheet.create({
   pickerButton: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: COLORS.card,
     borderWidth: 1,
-    borderColor: COLORS.border,
     borderRadius: RADIUS.md,
     paddingHorizontal: SPACING.md,
     height: 52,
@@ -74,7 +93,7 @@ const styles = StyleSheet.create({
   },
   dialCode: {
     fontSize: 16,
-    color: COLORS.text,
     marginRight: SPACING.xs,
   },
 });
+

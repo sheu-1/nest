@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 360" width="1000" height="360">
+  <title>househunt logo</title>
+  <rect width="1000" height="360" fill="#FBF7EF"/>
+
+  <!-- Mark: pin with house cut-out -->
+  <g transform="translate(110 70) scale(1.1)">
+    <path d="M100 160 C100 160 54 120 54 90 a46 46 0 0 1 92 0 C146 120 100 160 100 160 Z" fill="#0B6B4F"/>
+    <path d="M100 68 L124 88 V110 H76 V88 Z" fill="#FBF7EF" stroke="#FBF7EF" stroke-width="4" stroke-linejoin="round"/>
+  </g>
+
+  <!-- Wordmark -->
+  <text x="320" y="215" font-family="Poppins, Nunito, 'Segoe UI', Arial, sans-serif" font-size="96" font-weight="600" fill="#0B6B4F" letter-spacing="-2">house<tspan font-weight="300">hunt</tspan></text>
+</svg>

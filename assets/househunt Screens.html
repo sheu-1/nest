@@ -1,0 +1,347 @@
+<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
+<title>househunt Screens</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;500;600&family=Figtree:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* Layout: a design board. Six phone screens in a wrapping grid, labelled by flow step. One green, one cream, one ink. Onboarding art is single-weight line work with one green fill. */
+:root{
+  --board-bg:#F1EEE6;
+  --board-fg:#16231E;
+  --board-mute:#5B6B64;
+  --board-line:#DDD7C9;
+  --frame:#16231E;
+  --frame-edge:#2C3B35;
+
+  /* App palette: fixed, the app has one look */
+  --g:#0B6B4F;
+  --cream:#FBF7EF;
+  --ink:#16231E;
+  --mute:#5B6B64;
+  --line:#E6DFD0;
+  --tint:#DCE9E2;
+  --white:#FFFFFF;
+
+  --display:'Poppins','Segoe UI',Arial,sans-serif;
+  --body:'Figtree','Segoe UI',Arial,sans-serif;
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --board-bg:#0D1411;--board-fg:#EEF2EF;--board-mute:#98A8A1;--board-line:#23302B;
+    --frame:#0A100E;--frame-edge:#3A4A43;
+    color-scheme:dark;
+  }
+}
+:root[data-theme="dark"]{
+  --board-bg:#0D1411;--board-fg:#EEF2EF;--board-mute:#98A8A1;--board-line:#23302B;
+  --frame:#0A100E;--frame-edge:#3A4A43;
+  color-scheme:dark;
+}
+*{box-sizing:border-box}
+body{background:var(--board-bg);color:var(--board-fg);font-family:var(--body);padding-inline:clamp(16px,4vw,48px);padding-block:40px 64px}
+
+.head{max-width:1180px;margin:0 auto 40px;display:flex;flex-wrap:wrap;gap:24px 56px;align-items:flex-end;justify-content:space-between}
+.head h1{margin:0;font:600 34px/1.1 var(--display);letter-spacing:-.02em;text-wrap:balance}
+.head h1 span{font-weight:300}
+.head p{margin:10px 0 0;max-width:46ch;color:var(--board-mute);font-size:15px;line-height:1.55}
+.spec{display:flex;flex-wrap:wrap;gap:10px;min-width:0}
+.chip{display:flex;align-items:center;gap:10px;padding:8px 14px 8px 8px;border:1px solid var(--board-line);border-radius:999px;font-size:12.5px;color:var(--board-mute)}
+.chip i{width:22px;height:22px;border-radius:50%;display:block;border:1px solid var(--board-line)}
+.chip b{color:var(--board-fg);font-weight:600;margin-right:4px}
+
+.grid{max-width:1180px;margin:0 auto;display:grid;grid-template-columns:repeat(auto-fit,272px);gap:56px 44px;justify-content:center}
+.cell{min-width:0}
+.label{margin:22px 0 0;font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:var(--board-mute);font-weight:600}
+.note{margin:4px 0 0;font-size:13.5px;color:var(--board-mute);line-height:1.5;max-width:30ch}
+
+/* Phone */
+.phone{width:272px;height:572px;border-radius:38px;background:var(--cream);color:var(--ink);position:relative;overflow:hidden;display:flex;flex-direction:column;box-shadow:0 0 0 7px var(--frame),0 0 0 8px var(--frame-edge),0 24px 40px -24px rgba(0,0,0,.45);font-family:var(--body)}
+.phone.ob{background:radial-gradient(circle at 12% 10%,#DCE9E2 0,rgba(220,233,226,0) 46%),radial-gradient(circle at 92% 88%,#E6EFD9 0,rgba(230,239,217,0) 42%),var(--cream)}
+.sb{display:flex;justify-content:space-between;align-items:center;padding:14px 24px 0;font:600 11px var(--body)}
+.bat{width:20px;height:10px;border:1.5px solid currentColor;border-radius:3px;position:relative}
+.bat::after{content:"";position:absolute;inset:1.5px;right:5px;background:currentColor;border-radius:1px}
+.mk{display:block}
+
+/* Splash */
+.splash{background:var(--g);color:var(--cream)}
+.splash .mid{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:22px;padding-bottom:36px}
+.splash .mk{width:78px;height:97px;color:var(--cream);--cut:var(--g)}
+.word{font:600 30px/1 var(--display);letter-spacing:-.03em}
+.word span{font-weight:300}
+.splash .base{padding:0 24px 34px;text-align:center;font-size:12px;letter-spacing:.04em;opacity:.78}
+.bar{width:36px;height:3px;border-radius:2px;background:rgba(251,247,239,.28);margin:0 auto 14px;position:relative;overflow:hidden}
+.bar::after{content:"";position:absolute;inset:0;width:40%;background:var(--cream);border-radius:2px;animation:load 1.6s ease-in-out infinite}
+@keyframes load{0%{transform:translateX(-100%)}100%{transform:translateX(260%)}}
+@media (prefers-reduced-motion:reduce){.bar::after{animation:none;width:60%}}
+
+/* Onboarding */
+.top{display:flex;justify-content:flex-end;align-items:center;padding:12px 26px 0;height:36px}
+.skip{font-size:13px;color:var(--mute);font-weight:500}
+.art{flex:1;display:grid;place-items:center;padding:0 20px;min-height:0}
+.il{width:100%;max-width:236px;height:auto;display:block}
+.copy{padding:0 26px;text-align:center}
+.copy h2{margin:0;font:600 23px/1.18 var(--display);letter-spacing:-.025em;text-wrap:balance}
+.copy p{margin:9px auto 0;font-size:13.5px;line-height:1.55;color:var(--mute);max-width:26ch}
+.foot{padding:22px 26px 28px;display:flex;flex-direction:column;align-items:center;gap:20px}
+.dots{display:flex;gap:6px}
+.dots i{width:6px;height:6px;border-radius:3px;background:var(--line);display:block}
+.dots i.on{width:20px;background:var(--g)}
+.btn{display:flex;align-items:center;justify-content:center;height:48px;border-radius:14px;background:var(--g);color:var(--cream);font:500 14.5px var(--body);border:0;width:100%;letter-spacing:.01em}
+.btn.ghost{background:transparent;color:var(--ink);border:1px solid var(--line)}
+
+/* Auth */
+.auth{padding:6px 26px 26px;display:flex;flex-direction:column;flex:1;min-height:0}
+.back-l{width:34px;height:34px;border-radius:50%;border:1px solid var(--line);display:grid;place-items:center;margin:6px 0 14px;background:var(--white)}
+.back-l svg{width:14px;height:14px}
+.auth h2{margin:0;font:600 25px/1.15 var(--display);letter-spacing:-.025em;text-wrap:balance}
+.auth .lead{margin:8px 0 18px;font-size:13px;color:var(--mute);line-height:1.5}
+.fld{display:block;margin-bottom:11px}
+.fld span{display:block;font-size:11.5px;font-weight:600;color:var(--mute);margin-bottom:5px;letter-spacing:.02em}
+.in-row{display:flex;gap:8px}
+.pre{flex:none;height:44px;display:grid;place-items:center;padding:0 11px;border-radius:12px;background:var(--tint);color:var(--g);font:600 13px var(--body)}
+.fld input{width:100%;height:44px;border-radius:12px;border:1px solid var(--line);background:var(--white);padding:0 13px;font:400 14px var(--body);color:var(--ink);outline:none}
+.fld input::placeholder{color:#9AA7A1}
+.fld input:focus-visible{border-color:var(--g);box-shadow:0 0 0 3px rgba(11,107,79,.16)}
+.seg{display:grid;grid-template-columns:1fr 1fr;background:var(--tint);border-radius:12px;padding:3px;margin-bottom:14px}
+.seg button{height:36px;border:0;border-radius:9px;background:transparent;font:600 13px var(--body);color:var(--g);cursor:pointer}
+.seg button[aria-pressed="true"]{background:var(--white);box-shadow:0 1px 3px rgba(11,107,79,.2)}
+.seg button:focus-visible{outline:2px solid var(--g);outline-offset:1px}
+.forgot{align-self:flex-end;font-size:12px;font-weight:600;color:var(--g);margin:-2px 0 14px}
+.or{display:flex;align-items:center;gap:10px;margin:14px 0;font-size:11.5px;color:var(--mute)}
+.or::before,.or::after{content:"";height:1px;background:var(--line);flex:1}
+.gbtn svg{width:16px;height:16px;margin-right:9px}
+.swap{margin-top:auto;text-align:center;font-size:13px;color:var(--mute);padding-top:12px}
+.swap b{color:var(--g);font-weight:600}
+.terms{display:flex;gap:9px;align-items:flex-start;font-size:11.5px;line-height:1.45;color:var(--mute);margin:2px 0 14px}
+.terms i{flex:none;width:16px;height:16px;border-radius:5px;background:var(--g);display:grid;place-items:center;margin-top:1px}
+.terms i svg{width:10px;height:10px}
+.terms b{color:var(--ink);font-weight:600}
+</style>
+
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="mark" viewBox="50 40 100 124">
+    <path d="M100 160 C100 160 54 120 54 90 a46 46 0 0 1 92 0 C146 120 100 160 100 160 Z" fill="currentColor"/>
+    <path d="M100 68 L124 88 V110 H76 V88 Z" style="fill:var(--cut);stroke:var(--cut)" stroke-width="4" stroke-linejoin="round"/>
+  </symbol>
+  <symbol id="check" viewBox="0 0 16 16"><path d="M3 8.5l3.2 3L13 4.5" fill="none" stroke="#FBF7EF" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+</svg>
+
+<header class="head">
+  <div>
+    <h1>house<span>hunt</span> screens</h1>
+    <p>Splash, onboarding and sign-in share one palette and one type pair. Onboarding uses simple line art of the people who use the app.</p>
+  </div>
+  <div class="spec" aria-label="Palette and type">
+    <div class="chip"><i style="background:#0B6B4F"></i><b>Green</b>#0B6B4F</div>
+    <div class="chip"><i style="background:#FBF7EF"></i><b>Cream</b>#FBF7EF</div>
+    <div class="chip"><i style="background:#16231E"></i><b>Ink</b>#16231E</div>
+    <div class="chip"><b>Poppins</b>headings · <b>Figtree</b>body</div>
+  </div>
+</header>
+
+<main class="grid">
+
+  <!-- 1 Splash -->
+  <section class="cell">
+    <div class="phone splash">
+      <div class="sb"><span>9:41</span><span class="bat"></span></div>
+      <div class="mid">
+        <svg class="mk" viewBox="0 0 100 124" aria-hidden="true"><use href="#mark" width="100" height="124"/></svg>
+        <div class="word">house<span>hunt</span></div>
+      </div>
+      <div class="base"><div class="bar"></div>Homes, direct from landlords</div>
+    </div>
+    <p class="label">Splash</p>
+    <p class="note">Solid green, logo centred. Holds for about 1.5 seconds, then fades into onboarding.</p>
+  </section>
+
+  <!-- 2 Onboarding 1: renter browsing -->
+  <section class="cell">
+    <div class="phone ob">
+      <div class="sb"><span>9:41</span><span class="bat"></span></div>
+      <div class="top"><span class="skip">Skip</span></div>
+      <div class="art">
+        <svg class="il" viewBox="0 0 220 230" fill="none" stroke="#16231E" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" role="img" aria-label="A woman holding up her phone, with a home pin floating above it">
+          <ellipse cx="105" cy="128" rx="82" ry="84" fill="#DCE9E2" stroke="none" opacity=".75"/>
+          <path d="M34 212H186"/>
+          <!-- figure -->
+          <circle cx="105" cy="58" r="15" fill="#FBF7EF"/>
+          <circle cx="105" cy="40" r="7" fill="#16231E"/>
+          <path d="M90 58 C90 46 98 43 105 43 C112 43 120 46 120 58 C116 52 112 50 105 50 C98 50 94 52 90 58Z" fill="#16231E"/>
+          <path d="M99 65 Q105 69 111 65" stroke-width="1.8"/>
+          <path d="M105 73V80"/>
+          <path d="M88 88 Q105 80 122 88 L129 166 Q105 172 81 166 Z" fill="#0B6B4F"/>
+          <path d="M94 169V208M116 169V208"/>
+          <path d="M94 208H85M116 208H125" stroke-width="3.6"/>
+          <path d="M88 90 Q80 116 86 138"/>
+          <path d="M122 90 Q136 108 126 126 Q114 124 110 112"/>
+          <rect x="100" y="94" width="15" height="24" rx="3" fill="#FBF7EF" transform="rotate(-8 107 106)"/>
+          <circle cx="109" cy="100" r="1.4" fill="#16231E" stroke="none"/>
+          <!-- floating home pin -->
+          <path d="M114 98 C134 92 148 86 157 80" stroke-dasharray="1 6" stroke-width="2.6"/>
+          <svg x="140" y="34" width="34" height="42" viewBox="0 0 100 124" stroke="none" style="color:#0B6B4F;--cut:#FBF7EF"><use href="#mark" width="100" height="124"/></svg>
+          <path d="M52 66v12M46 72h12" stroke-width="1.8"/>
+          <circle cx="170" cy="140" r="3.5" stroke-width="1.8"/>
+        </svg>
+      </div>
+      <div class="copy">
+        <h2>Find homes, skip the agent fee</h2>
+        <p>Browse rentals across Nairobi, posted by the people who own them.</p>
+      </div>
+      <div class="foot">
+        <div class="dots"><i class="on"></i><i></i><i></i></div>
+        <div class="btn">Next</div>
+      </div>
+    </div>
+    <p class="label">Onboarding · 1 of 3</p>
+    <p class="note">The renter, phone in hand, finds a home pin.</p>
+  </section>
+
+  <!-- 3 Onboarding 2: chatting -->
+  <section class="cell">
+    <div class="phone ob">
+      <div class="sb"><span>9:41</span><span class="bat"></span></div>
+      <div class="top"><span class="skip">Skip</span></div>
+      <div class="art">
+        <svg class="il" viewBox="0 0 220 230" fill="none" stroke="#16231E" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" role="img" aria-label="A person texting, with two chat bubbles above them">
+          <ellipse cx="110" cy="142" rx="84" ry="78" fill="#DCE9E2" stroke="none" opacity=".75"/>
+          <path d="M30 214H190"/>
+          <!-- bubbles -->
+          <path d="M38 48H82A16 16 0 0 1 98 64V68A16 16 0 0 1 82 84H58L44 98V84H38A16 16 0 0 1 22 68V64A16 16 0 0 1 38 48Z" fill="#FBF7EF"/>
+          <circle cx="46" cy="66" r="3" fill="#16231E" stroke="none"/><circle cx="60" cy="66" r="3" fill="#16231E" stroke="none"/><circle cx="74" cy="66" r="3" fill="#16231E" stroke="none"/>
+          <path d="M128 22H174A16 16 0 0 1 190 38V42A16 16 0 0 1 174 58V72L160 58H128A16 16 0 0 1 112 42V38A16 16 0 0 1 128 22Z" fill="#0B6B4F"/>
+          <svg x="140" y="26" width="22" height="27" viewBox="0 0 100 124" stroke="none" style="color:#FBF7EF;--cut:#0B6B4F"><use href="#mark" width="100" height="124"/></svg>
+          <path d="M172 36h6M175 33v6" stroke="#FBF7EF" stroke-width="1.8"/>
+          <!-- figure -->
+          <path d="M88 120C86 134 88 142 84 148C94 148 96 134 96 122Z" fill="#16231E"/>
+          <path d="M122 120C124 134 122 142 126 148C116 148 114 134 114 122Z" fill="#16231E"/>
+          <circle cx="105" cy="118" r="17" fill="#FBF7EF"/>
+          <path d="M88 120C86 100 96 96 105 96C114 96 124 100 122 120C118 112 114 108 105 108C96 108 92 112 88 120Z" fill="#16231E"/>
+          <path d="M99 125Q105 130 111 125" stroke-width="1.8"/>
+          <path d="M105 135V143"/>
+          <path d="M66 214L70 168Q72 148 92 144H118Q138 148 140 168L144 214Z" fill="#0B6B4F"/>
+          <path d="M97 145Q105 153 113 145"/>
+          <path d="M74 162Q62 190 84 198M136 162Q148 190 126 198"/>
+          <rect x="94" y="168" width="22" height="34" rx="4" fill="#FBF7EF"/>
+          <circle cx="99" cy="174" r="1.4" fill="#16231E" stroke="none"/>
+          <circle cx="92" cy="192" r="5" fill="#FBF7EF"/><circle cx="118" cy="192" r="5" fill="#FBF7EF"/>
+        </svg>
+      </div>
+      <div class="copy">
+        <h2>Chat with landlords directly</h2>
+        <p>One tap opens WhatsApp. Ask, agree a viewing, move in faster.</p>
+      </div>
+      <div class="foot">
+        <div class="dots"><i></i><i class="on"></i><i></i></div>
+        <div class="btn">Next</div>
+      </div>
+    </div>
+    <p class="label">Onboarding · 2 of 3</p>
+    <p class="note">The conversation, shown as a person texting.</p>
+  </section>
+
+  <!-- 4 Onboarding 3: landlord -->
+  <section class="cell">
+    <div class="phone ob">
+      <div class="sb"><span>9:41</span><span class="bat"></span></div>
+      <div class="top"><span class="skip">Skip</span></div>
+      <div class="art">
+        <svg class="il" viewBox="0 0 220 230" fill="none" stroke="#16231E" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" role="img" aria-label="A landlord holding up a key next to a small house with a check mark">
+          <ellipse cx="108" cy="130" rx="86" ry="84" fill="#DCE9E2" stroke="none" opacity=".75"/>
+          <path d="M26 212H206"/>
+          <!-- figure -->
+          <g transform="translate(-24 0)">
+            <circle cx="105" cy="58" r="15" fill="#FBF7EF"/>
+            <path d="M90 57C90 45 98 41 105 41C113 41 120 45 120 57C117 51 113 49 105 49C97 49 93 51 90 57Z" fill="#16231E"/>
+            <path d="M99 65Q105 69 111 65" stroke-width="1.8"/>
+            <path d="M105 73V80"/>
+            <path d="M88 88Q105 80 122 88L125 142H85Z" fill="#0B6B4F"/>
+            <path d="M86 142H124L121 208H110L105 158L100 208H89Z" fill="#FBF7EF"/>
+            <path d="M89 208H80M121 208H130" stroke-width="3.6"/>
+            <path d="M88 90Q80 116 86 140"/>
+            <path d="M122 90Q138 92 142 72"/>
+            <circle cx="142" cy="70" r="3.8" fill="#FBF7EF"/>
+            <circle cx="142" cy="52" r="7"/>
+            <path d="M142 59V66M142 62H147M142 65H146"/>
+          </g>
+          <!-- house -->
+          <path d="M150 134L178 108L206 134"/>
+          <path d="M157 126V212M199 126V212"/>
+          <path d="M170 212V188Q170 181 178 181Q186 181 186 188V212"/>
+          <circle cx="178" cy="86" r="13" fill="#0B6B4F"/>
+          <path d="M171 86l5 5l9-10" stroke="#FBF7EF" stroke-width="2.6"/>
+        </svg>
+      </div>
+      <div class="copy">
+        <h2>List your place in minutes</h2>
+        <p>Add photos, set the rent and reach renters. No commission.</p>
+      </div>
+      <div class="foot">
+        <div class="dots"><i></i><i></i><i class="on"></i></div>
+        <div class="btn">Get started</div>
+      </div>
+    </div>
+    <p class="label">Onboarding · 3 of 3</p>
+    <p class="note">The landlord hands over the key. Leads into sign-up.</p>
+  </section>
+
+  <!-- 5 Sign in -->
+  <section class="cell">
+    <div class="phone">
+      <div class="sb"><span>9:41</span><span class="bat"></span></div>
+      <div class="auth">
+        <div class="back-l"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M10 3L5 8l5 5" fill="none" stroke="#16231E" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></div>
+        <h2>Welcome back</h2>
+        <p class="lead">Sign in to see your saved homes and chats.</p>
+        <label class="fld" for="si-phone"><span>Phone number</span>
+          <div class="in-row"><div class="pre">+254</div><input id="si-phone" type="tel" placeholder="712 345 678" inputmode="tel"></div>
+        </label>
+        <label class="fld" for="si-pass"><span>Password</span><input id="si-pass" type="password" placeholder="Enter your password"></label>
+        <div class="forgot">Forgot password?</div>
+        <div class="btn">Sign in</div>
+        <div class="or">or</div>
+        <div class="btn ghost gbtn"><svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6.5" fill="none" stroke="#16231E" stroke-width="1.6"/><path d="M8 8h6" stroke="#16231E" stroke-width="1.6" stroke-linecap="round"/></svg>Continue with Google</div>
+        <div class="swap">New to househunt? <b>Create account</b></div>
+      </div>
+    </div>
+    <p class="label">Sign in</p>
+    <p class="note">Phone first, since that is how Kenyan renters and landlords reach each other.</p>
+  </section>
+
+  <!-- 6 Sign up -->
+  <section class="cell">
+    <div class="phone">
+      <div class="sb"><span>9:41</span><span class="bat"></span></div>
+      <div class="auth">
+        <div class="back-l"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M10 3L5 8l5 5" fill="none" stroke="#16231E" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></div>
+        <h2>Create your account</h2>
+        <p class="lead">Tell us how you will use househunt.</p>
+        <div class="seg" role="group" aria-label="Account type">
+          <button type="button" aria-pressed="true">I'm renting</button>
+          <button type="button" aria-pressed="false">I'm a landlord</button>
+        </div>
+        <label class="fld" for="su-name"><span>Full name</span><input id="su-name" type="text" placeholder="Amina Wanjiru"></label>
+        <label class="fld" for="su-phone"><span>Phone number</span>
+          <div class="in-row"><div class="pre">+254</div><input id="su-phone" type="tel" placeholder="712 345 678" inputmode="tel"></div>
+        </label>
+        <label class="fld" for="su-pass"><span>Password</span><input id="su-pass" type="password" placeholder="At least 8 characters"></label>
+        <div class="terms"><i><svg viewBox="0 0 16 16" aria-hidden="true"><use href="#check" width="16" height="16"/></svg></i><span>I agree to the <b>Terms</b> and <b>Privacy Policy</b></span></div>
+        <div class="btn">Create account</div>
+        <div class="swap">Already have an account? <b>Sign in</b></div>
+      </div>
+    </div>
+    <p class="label">Create account</p>
+    <p class="note">Renter or landlord is chosen once, so the home screen fits from the first launch.</p>
+  </section>
+
+</main>
+
+<script>
+document.querySelectorAll('.seg').forEach(function(seg){
+  seg.addEventListener('click',function(e){
+    var b=e.target.closest('button'); if(!b) return;
+    seg.querySelectorAll('button').forEach(function(x){x.setAttribute('aria-pressed',x===b?'true':'false')});
+  });
+});
+</script>
+
+</body></html>

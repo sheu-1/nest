@@ -26,7 +26,7 @@ const { width: SCREEN_WIDTH } = Dimensions.get('window');
 export default function SignUpScreen() {
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
-  const [phone, setPhone] = useState('');
+  const [phone, setPhone] = useState('+254');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [agreeTerms, setAgreeTerms] = useState(false);
@@ -139,13 +139,17 @@ export default function SignUpScreen() {
     <View style={styles.container}>
       {isMobile ? (
         // MOBILE STACKED LAYOUT
-        <ScrollView style={styles.mobileScrollView} keyboardShouldPersistTaps="handled">
-          <View style={styles.mobileTopHeader}>
-            <TouchableOpacity style={styles.mobileBackBtn} onPress={() => router.back()}>
-              <Ionicons name="arrow-back" size={24} color="#FFFFFF" />
-            </TouchableOpacity>
-            <NestLogo width={180} textColor="#FFFFFF" centered />
-          </View>
+        <KeyboardAvoidingView
+          behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+          style={{ flex: 1 }}
+        >
+          <ScrollView style={styles.mobileScrollView} keyboardShouldPersistTaps="handled">
+            <View style={styles.mobileTopHeader}>
+              <TouchableOpacity style={styles.mobileBackBtn} onPress={() => router.back()}>
+                <Ionicons name="arrow-back" size={24} color="#FFFFFF" />
+              </TouchableOpacity>
+              <NestLogo width={180} textColor="#FFFFFF" centered />
+            </View>
 
           <View style={styles.mobileFormSection}>
             <View style={styles.headerBlock}>
@@ -255,6 +259,7 @@ export default function SignUpScreen() {
             </Animated.View>
           </View>
         </ScrollView>
+        </KeyboardAvoidingView>
       ) : (
         // DESKTOP SPLIT LAYOUT
         <View style={styles.splitScreenContainer}>
@@ -413,11 +418,11 @@ const styles = StyleSheet.create({
   // Responsive layout: Mobile stacked view
   mobileScrollView: {
     flex: 1,
-    backgroundColor: '#FFFFFF',
+    backgroundColor: '#FBF7EF',
   },
   mobileTopHeader: {
-    height: 200,
-    backgroundColor: '#0a0501', // Solid orange on top
+    height: 180,
+    backgroundColor: '#0B6B4F', // Solid brand green
     justifyContent: 'center',
     alignItems: 'center',
     position: 'relative',
@@ -430,7 +435,7 @@ const styles = StyleSheet.create({
   },
   mobileFormSection: {
     flex: 1,
-    backgroundColor: '#FFFFFF',
+    backgroundColor: '#FBF7EF',
     borderTopLeftRadius: 20,
     borderTopRightRadius: 20,
     marginTop: -20,
@@ -443,19 +448,20 @@ const styles = StyleSheet.create({
     marginBottom: 24,
   },
   heading: {
-    fontSize: 28,
-    fontWeight: 'bold',
-    color: '#1A1A1A',
+    fontSize: 26,
+    fontWeight: '600',
+    fontFamily: 'Poppins',
+    color: '#16231E',
   },
   subheading: {
     fontSize: 14,
-    color: '#888888',
+    color: '#5B6B64',
     marginTop: 4,
   },
   label: {
     fontSize: 13,
     fontWeight: '600',
-    color: '#1A1A1A',
+    color: '#16231E',
     marginTop: 14,
     marginBottom: 6,
   },
@@ -463,21 +469,21 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     borderWidth: 1.5,
-    borderColor: '#E8E0D8',
-    borderRadius: 10,
+    borderColor: '#E6DFD0',
+    borderRadius: 12,
     paddingHorizontal: 16,
-    height: 52,
-    backgroundColor: '#FAFAFA',
+    height: 50,
+    backgroundColor: '#FFFFFF',
   },
   inputWrapperFocused: {
-    borderColor: '#0a0501', // Brand Orange glow on focus
+    borderColor: '#0B6B4F',
     backgroundColor: '#FFFFFF',
   },
   textInput: {
     flex: 1,
     marginLeft: 10,
     fontSize: 14,
-    color: '#1A1A1A',
+    color: '#16231E',
   },
   eyeBtn: {
     padding: SPACING.xs,
@@ -492,43 +498,43 @@ const styles = StyleSheet.create({
     width: 18,
     height: 18,
     borderWidth: 1.5,
-    borderColor: '#E8E0D8',
+    borderColor: '#E6DFD0',
     borderRadius: 4,
-    backgroundColor: '#FAFAFA',
+    backgroundColor: '#FFFFFF',
     justifyContent: 'center',
     alignItems: 'center',
     marginRight: 8,
   },
   checkboxChecked: {
-    backgroundColor: '#0a0501',
-    borderColor: '#0a0501',
+    backgroundColor: '#0B6B4F',
+    borderColor: '#0B6B4F',
   },
   checkboxText: {
-    fontSize: 12,
-    color: '#888888',
+    fontSize: 13,
+    color: '#5B6B64',
   },
   linkText: {
-    fontSize: 12,
-    color: '#0a0501', // Orange highlight links
-    fontWeight: 'bold',
+    fontSize: 13,
+    color: '#0B6B4F',
+    fontWeight: '600',
   },
   primaryButton: {
     width: '100%',
-    backgroundColor: '#0a0501', // Solid orange primary button
-    height: 54,
-    borderRadius: 10,
+    backgroundColor: '#0B6B4F',
+    height: 50,
+    borderRadius: 12,
     justifyContent: 'center',
     alignItems: 'center',
-    shadowColor: '#0a0501',
+    shadowColor: '#0B6B4F',
     shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.2,
-    shadowRadius: 12,
+    shadowOpacity: 0.15,
+    shadowRadius: 10,
     elevation: 4,
   },
   primaryButtonText: {
-    color: '#FFFFFF',
+    color: '#FBF7EF',
     fontSize: 15,
-    fontWeight: 'bold',
+    fontWeight: '600',
   },
   dividerContainer: {
     flexDirection: 'row',
@@ -539,20 +545,20 @@ const styles = StyleSheet.create({
   dividerLine: {
     flex: 1,
     height: 1,
-    backgroundColor: '#E8E0D8',
+    backgroundColor: '#E6DFD0',
   },
   dividerText: {
     fontSize: 12,
-    color: '#888888',
+    color: '#5B6B64',
     marginHorizontal: 12,
   },
   googleButton: {
     width: '100%',
     flexDirection: 'row',
-    height: 52,
+    height: 50,
     borderWidth: 1,
-    borderColor: '#E8E0D8',
-    borderRadius: 10,
+    borderColor: '#E6DFD0',
+    borderRadius: 12,
     backgroundColor: '#FFFFFF',
     justifyContent: 'center',
     alignItems: 'center',
@@ -560,7 +566,7 @@ const styles = StyleSheet.create({
   googleButtonText: {
     fontSize: 14,
     fontWeight: '600',
-    color: '#1A1A1A',
+    color: '#16231E',
   },
   footerLinkRow: {
     flexDirection: 'row',
@@ -570,61 +576,59 @@ const styles = StyleSheet.create({
     marginBottom: 20,
   },
   footerMutedText: {
-    fontSize: 12,
-    color: '#888888',
+    fontSize: 13,
+    color: '#5B6B64',
   },
   roleToggleContainer: {
     flexDirection: 'row',
-    backgroundColor: '#FAFAFA',
+    backgroundColor: '#DCE9E2',
     borderRadius: 12,
-    padding: 4,
-    borderWidth: 1.5,
-    borderColor: '#E8E0D8',
-    marginBottom: 20,
+    padding: 3,
+    marginBottom: 16,
     marginTop: 4,
   },
   roleTab: {
     flex: 1,
-    paddingVertical: 12,
+    paddingVertical: 10,
     alignItems: 'center',
     justifyContent: 'center',
-    borderRadius: 8,
+    borderRadius: 9,
   },
   roleTabActive: {
-    backgroundColor: '#0a0501', // Vibrant brand orange active tab background
-    shadowColor: '#0a0501',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.1,
-    shadowRadius: 4,
+    backgroundColor: '#FFFFFF',
+    shadowColor: '#0B6B4F',
+    shadowOffset: { width: 0, height: 1 },
+    shadowOpacity: 0.15,
+    shadowRadius: 3,
     elevation: 2,
   },
   roleTabText: {
-    fontSize: 14,
+    fontSize: 13,
     fontWeight: '600',
-    color: '#888888',
+    color: '#0B6B4F',
   },
   roleTabTextActive: {
-    color: '#FFFFFF',
-    fontWeight: 'bold',
+    color: '#0B6B4F',
+    fontWeight: '600',
   },
   ownerBanner: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 8,
-    backgroundColor: 'rgba(122, 72, 13, 0.08)',
+    backgroundColor: '#DCE9E2',
     borderRadius: 10,
     padding: 12,
     borderWidth: 1,
-    borderColor: 'rgba(122, 72, 13, 0.2)',
+    borderColor: '#B2D4C6',
     marginBottom: 20,
   },
   ownerBannerText: {
     flex: 1,
     fontSize: 13,
-    color: '#555555',
+    color: '#16231E',
   },
   ownerBannerLink: {
-    color: '#0a0501',
-    fontWeight: 'bold',
+    color: '#0B6B4F',
+    fontWeight: '600',
   },
 });

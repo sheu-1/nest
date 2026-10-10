@@ -42,6 +42,9 @@ export const storage = {
   async setOnboardingCompleted() {
     await AsyncStorage.setItem('nest_onboarding_completed', 'true');
   },
+  async clearOnboarding() {
+    await AsyncStorage.removeItem('nest_onboarding_completed');
+  },
   
   // User Role
   async getRole() {

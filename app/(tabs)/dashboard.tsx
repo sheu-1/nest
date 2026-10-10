@@ -1,20 +1,19 @@
-import React, { useState, useCallback } from 'react';
+import React, { useState, useCallback, useMemo } from 'react';
 import {
   View,
   StyleSheet,
-  FlatList,
   TouchableOpacity,
   Alert,
-  ActivityIndicator,
   ScrollView,
-  Animated,
+  Image,
+  RefreshControl,
+  Dimensions,
 } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
-import { useFocusEffect } from '@react-navigation/native';
-import { useRouter } from 'expo-router';
+import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useFocusEffect, useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
-import Svg, { Circle } from 'react-native-svg';
-import { COLORS, RADIUS, SPACING } from '../../src/constants/theme';
+import { RADIUS, SPACING } from '../../src/constants/theme';
+import { useTheme } from '../../src/hooks/useTheme';
 import { Listing } from '../../src/types';
 import { Text } from '../../src/components/ui/Typography';
 import { useAuth } from '../../src/context/AuthContext';
@@ -22,237 +21,244 @@ import { supabase } from '../../src/lib/supabase';
 import { useToast } from '../../src/context/ToastContext';
 import { useTabVisibility } from '../../src/context/TabVisibilityContext';
 import NestLogo from '../../src/components/ui/NestLogo';
+import { ListingRowSkeleton } from '../../src/components/ui/LoadingSkeleton';
+import { formatFriendlyLocation } from '../../src/components/listing/ListingCard';
 
-const AnimatedCircle = Animated.createAnimatedComponent(Circle);
+const { width } = Dimensions.get('window');
 
-const StatDoughnut = ({ 
-  value, 
-  label, 
-  color, 
-  percentage = 100 
-}: { 
-  value: number | string; 
-  label: string; 
-  color: string; 
-  percentage?: number; 
+// ─── Compact Airbnb-Style Stat Pill ───────────────────────────────────────────
+const MetricChip = ({
+  icon,
+  label,
+  value,
+  sublabel,
+  color,
+}: {
+  icon: keyof typeof Ionicons.glyphMap;
+  label: string;
+  value: string | number;
+  sublabel?: string;
+  color: string;
 }) => {
-  const animatedValue = React.useRef(new Animated.Value(0)).current;
-
-  React.useEffect(() => {
-    Animated.timing(animatedValue, {
-      toValue: percentage,
-      duration: 1200,
-      useNativeDriver: true,
-    }).start();
-  }, [percentage]);
-
-  const size = 76;
-  const strokeWidth = 6;
-  const radius = (size - strokeWidth) / 2;
-  const circumference = radius * 2 * Math.PI;
-
-  const strokeDashoffset = animatedValue.interpolate({
-    inputRange: [0, 100],
-    outputRange: [circumference, 0],
-  });
+  const { colors } = useTheme();
 
   return (
-    <View style={statStyles.doughnutWrapper}>
-      <View style={statStyles.circleContainer}>
-        <Svg width={size} height={size}>
-          <Circle
-            cx={size / 2}
-            cy={size / 2}
-            r={radius}
-            stroke={COLORS.border}
-            strokeWidth={strokeWidth}
-            fill="transparent"
-          />
-          <AnimatedCircle
-            cx={size / 2}
-            cy={size / 2}
-            r={radius}
-            stroke={color}
-            strokeWidth={strokeWidth}
-            strokeDasharray={`${circumference} ${circumference}`}
-            strokeDashoffset={strokeDashoffset}
-            strokeLinecap="round"
-            fill="transparent"
-            transform={`rotate(-90 ${size / 2} ${size / 2})`}
-          />
-        </Svg>
-        <View style={StyleSheet.absoluteFillObject}>
-          <View style={statStyles.innerValueContainer}>
-            <Text variant="body" bold style={{ color: color, fontSize: 18 }}>
-              {value}
-            </Text>
-          </View>
-        </View>
+    <View style={[styles.metricCard, { backgroundColor: colors.surface }]}>
+      <View style={[styles.metricIconWrap, { backgroundColor: `${color}15` }]}>
+        <Ionicons name={icon} size={18} color={color} />
       </View>
-      <Text variant="small" bold color={COLORS.secondaryText} style={statStyles.label}>
-        {label}
-      </Text>
+
+      <View style={styles.metricContent}>
+        <Text variant="small" bold color={colors.mutedText} numberOfLines={1} style={styles.metricLabel}>
+          {label}
+        </Text>
+        <Text variant="h3" bold color={colors.text} numberOfLines={1} style={styles.metricValue}>
+          {value}
+        </Text>
+        {sublabel ? (
+          <Text variant="small" color={colors.mutedText} numberOfLines={1} style={styles.metricSublabel}>
+            {sublabel}
+          </Text>
+        ) : null}
+      </View>
     </View>
   );
 };
 
-const statStyles = StyleSheet.create({
-  doughnutWrapper: {
-    alignItems: 'center',
-    justifyContent: 'center',
-    width: 104,
-    backgroundColor: COLORS.card,
-    borderRadius: RADIUS.lg,
-    paddingVertical: SPACING.md,
-    borderWidth: 1,
-    borderColor: COLORS.border,
-    shadowColor: COLORS.brand,
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.04,
-    shadowRadius: 8,
-    elevation: 2,
-  },
-  circleContainer: {
-    width: 76,
-    height: 76,
-    position: 'relative',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  innerValueContainer: {
-    flex: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  label: {
-    marginTop: 8,
-    fontSize: 11,
-    textAlign: 'center',
-    fontWeight: 'bold',
-  },
-});
-
-// ─── Listing Row Card ─────────────────────────────────────────
-const ListingRow = ({
+// ─── Visual-First Airbnb-Style Property Card ──────────────────────────────────
+const AirbnbListingCard = ({
   item,
   onToggle,
   onDelete,
   onEdit,
+  onPreview,
 }: {
   item: Listing;
   onToggle: () => void;
   onDelete: () => void;
   onEdit: () => void;
+  onPreview: () => void;
 }) => {
+  const { colors } = useTheme();
   const isAvailable = item.available !== false && item.status !== 'Taken';
+  const hasImages = item.images && item.images.length > 0;
+  const coverImage = hasImages ? item.images[0] : null;
 
   return (
-    <View style={rowStyles.card}>
-      <View style={rowStyles.topRow}>
-        <View style={{ flex: 1, marginRight: SPACING.sm }}>
-          <Text variant="body" bold numberOfLines={1}>{item.title}</Text>
-          <View style={rowStyles.locationRow}>
-            <Ionicons name="location-outline" size={13} color={COLORS.secondaryText} style={{ opacity: 0.7 }} />
-            <Text variant="small" color={COLORS.secondaryText} numberOfLines={1} style={{ marginLeft: 2, opacity: 0.7 }}>
-              {item.location}
-            </Text>
+    <View style={[styles.listingCard, { backgroundColor: colors.surface }]}>
+      {/* 1. Cover Photo with Glass Overlays */}
+      <TouchableOpacity activeOpacity={0.92} onPress={onPreview} style={styles.imageWrapper}>
+        {coverImage ? (
+          <Image source={{ uri: coverImage }} style={styles.cardImage} resizeMode="cover" />
+        ) : (
+          <View style={[styles.placeholderImage, { backgroundColor: colors.hairline }]}>
+            <Text style={{ fontSize: 44 }}>{item.emoji || '🏠'}</Text>
           </View>
-          <Text variant="body" bold style={{ color: COLORS.brand, marginTop: 2 }}>
-            KSh {Number(item.price).toLocaleString()}/mo
-          </Text>
-        </View>
-        <View>
-          <View style={[rowStyles.badge, isAvailable ? rowStyles.badgeAvail : rowStyles.badgeTaken]}>
-            <Ionicons
-              name={isAvailable ? 'checkmark-circle' : 'lock-closed'}
-              size={12}
-              color={isAvailable ? '#4CAF50' : '#FF5252'}
-            />
-            <Text variant="small" bold style={{ color: isAvailable ? '#4CAF50' : '#FF5252', marginLeft: 3 }}>
-              {isAvailable ? 'Available' : 'Taken'}
-            </Text>
-          </View>
-        </View>
-      </View>
+        )}
 
-      <View style={rowStyles.actions}>
-        <TouchableOpacity style={rowStyles.actionBtn} onPress={onToggle}>
-          <Ionicons
-            name={isAvailable ? 'lock-closed-outline' : 'checkmark-circle-outline'}
-            size={15}
-            color={COLORS.brand}
+        {/* Status Badge (Top-Left) */}
+        <View
+          style={[
+            styles.floatingStatus,
+            isAvailable ? styles.statusAvailable : styles.statusTaken,
+          ]}
+        >
+          <View
+            style={[
+              styles.statusDot,
+              { backgroundColor: isAvailable ? '#27FF4C' : '#EF5350' },
+            ]}
           />
-          <Text variant="small" bold style={{ color: COLORS.brand, marginLeft: 4 }}>
-            {isAvailable ? 'Mark Taken' : 'Mark Available'}
+          <Text variant="small" bold style={{ color: '#FFFFFF', fontSize: 11 }}>
+            {isAvailable ? 'Available' : 'Occupied'}
           </Text>
-        </TouchableOpacity>
+        </View>
 
-        <TouchableOpacity style={rowStyles.actionBtn} onPress={onEdit}>
-          <Ionicons name="pencil-outline" size={15} color={COLORS.brand} />
-          <Text variant="small" bold style={{ color: COLORS.brand, marginLeft: 4 }}>Edit</Text>
-        </TouchableOpacity>
+        {/* Property Type Badge (Top-Right) */}
+        {item.type && (
+          <View style={styles.floatingType}>
+            <Text variant="small" bold style={{ color: '#FFFFFF', fontSize: 11 }}>
+              {item.type}
+            </Text>
+          </View>
+        )}
 
-        <TouchableOpacity style={[rowStyles.actionBtn, rowStyles.deleteBtn]} onPress={onDelete}>
-          <Ionicons name="trash-outline" size={15} color="#FF5252" />
-          <Text variant="small" bold style={{ color: '#FF5252', marginLeft: 4 }}>Delete</Text>
-        </TouchableOpacity>
+        {/* Photo Count (Bottom-Right) */}
+        {hasImages && item.images.length > 1 && (
+          <View style={styles.floatingPhotoCount}>
+            <Ionicons name="images" size={12} color="#FFFFFF" style={{ marginRight: 4 }} />
+            <Text variant="small" bold style={{ color: '#FFFFFF', fontSize: 11 }}>
+              {item.images.length}
+            </Text>
+          </View>
+        )}
+      </TouchableOpacity>
+
+      {/* 2. Property Metadata */}
+      <View style={styles.cardBody}>
+        {/* Title & Price */}
+        <View style={styles.titlePriceRow}>
+          <TouchableOpacity activeOpacity={0.8} onPress={onPreview} style={{ flex: 1, marginRight: 8 }}>
+            <Text variant="body" bold color={colors.text} numberOfLines={1} style={styles.cardTitle}>
+              {item.title}
+            </Text>
+            <View style={styles.locationRow}>
+              <Ionicons name="location-sharp" size={13} color={colors.accent} style={{ marginRight: 3 }} />
+              <Text variant="small" color={colors.mutedText} numberOfLines={1}>
+                {formatFriendlyLocation(item.location)}
+              </Text>
+            </View>
+          </TouchableOpacity>
+
+          <View style={styles.priceContainer}>
+            <Text variant="body" bold style={{ color: colors.accent, fontSize: 16 }}>
+              KSh {Number(item.price).toLocaleString()}
+            </Text>
+            <Text variant="caption" color={colors.mutedText} style={{ textAlign: 'right' }}>
+              /month
+            </Text>
+          </View>
+        </View>
+
+        {/* Specs Pills (Beds, Baths, Size) */}
+        <View style={styles.specsRow}>
+          <View style={[styles.specPill, { backgroundColor: `${colors.accent}10` }]}>
+            <Ionicons name="bed-outline" size={13} color={colors.accent} style={{ marginRight: 4 }} />
+            <Text variant="small" bold color={colors.text}>
+              {item.beds} {item.beds === 1 ? 'Bed' : 'Beds'}
+            </Text>
+          </View>
+
+          <View style={[styles.specPill, { backgroundColor: `${colors.accent}10` }]}>
+            <Ionicons name="water-outline" size={13} color={colors.accent} style={{ marginRight: 4 }} />
+            <Text variant="small" bold color={colors.text}>
+              {item.baths} {item.baths === 1 ? 'Bath' : 'Baths'}
+            </Text>
+          </View>
+
+          {item.sqft ? (
+            <View style={[styles.specPill, { backgroundColor: `${colors.accent}10` }]}>
+              <Ionicons name="scan-outline" size={13} color={colors.accent} style={{ marginRight: 4 }} />
+              <Text variant="small" bold color={colors.text}>
+                {item.sqft} sqft
+              </Text>
+            </View>
+          ) : null}
+        </View>
+
+        {/* 3. Action Toolbar */}
+        <View style={styles.cardFooter}>
+          {/* Availability Toggle */}
+          <TouchableOpacity
+            style={[
+              styles.toggleBtn,
+              isAvailable
+                ? { backgroundColor: `${colors.warning}15` }
+                : { backgroundColor: `${colors.success}15` },
+            ]}
+            onPress={onToggle}
+            activeOpacity={0.7}
+          >
+            <Ionicons
+              name={isAvailable ? 'lock-closed-outline' : 'checkmark-circle-outline'}
+              size={15}
+              color={isAvailable ? colors.warning : colors.success}
+              style={{ marginRight: 5 }}
+            />
+            <Text
+              variant="small"
+              bold
+              style={{ color: isAvailable ? colors.warning : colors.success }}
+            >
+              {isAvailable ? 'Mark Taken' : 'Mark Available'}
+            </Text>
+          </TouchableOpacity>
+
+          <View style={styles.secondaryActions}>
+            {/* Preview public listing */}
+            <TouchableOpacity
+              style={[styles.iconActionBtn, { backgroundColor: `${colors.accent}12` }]}
+              onPress={onPreview}
+              activeOpacity={0.7}
+            >
+              <Ionicons name="eye-outline" size={16} color={colors.accent} />
+            </TouchableOpacity>
+
+            {/* Edit listing */}
+            <TouchableOpacity
+              style={[styles.iconActionBtn, { backgroundColor: `${colors.accent}12` }]}
+              onPress={onEdit}
+              activeOpacity={0.7}
+            >
+              <Ionicons name="pencil-outline" size={16} color={colors.accent} />
+            </TouchableOpacity>
+
+            {/* Delete listing */}
+            <TouchableOpacity
+              style={[styles.iconActionBtn, { backgroundColor: `${colors.error}14` }]}
+              onPress={onDelete}
+              activeOpacity={0.7}
+            >
+              <Ionicons name="trash-outline" size={16} color={colors.error} />
+            </TouchableOpacity>
+          </View>
+        </View>
       </View>
     </View>
   );
 };
 
-const rowStyles = StyleSheet.create({
-  card: {
-    backgroundColor: COLORS.card,
-    borderRadius: RADIUS.lg,
-    padding: SPACING.md,
-    marginBottom: SPACING.md,
-    borderWidth: 1,
-    borderColor: COLORS.border,
-  },
-  topRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start' },
-  locationRow: { flexDirection: 'row', alignItems: 'center', marginTop: 2 },
-  badge: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingHorizontal: 8,
-    paddingVertical: 3,
-    borderRadius: RADIUS.full,
-  },
-  badgeAvail: { backgroundColor: 'rgba(76, 175, 80, 0.15)' },
-  badgeTaken: { backgroundColor: 'rgba(255, 82, 82, 0.15)' },
-  actions: {
-    flexDirection: 'row',
-    gap: SPACING.sm,
-    marginTop: SPACING.md,
-    paddingTop: SPACING.sm,
-    borderTopWidth: 1,
-    borderTopColor: COLORS.border,
-  },
-  actionBtn: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingHorizontal: SPACING.sm,
-    paddingVertical: 6,
-    borderRadius: RADIUS.sm,
-    backgroundColor: 'rgba(255, 111, 0, 0.1)',
-    borderWidth: 1,
-    borderColor: 'rgba(255, 111, 0, 0.2)',
-  },
-  deleteBtn: { 
-    backgroundColor: 'rgba(255, 82, 82, 0.1)',
-    borderColor: 'rgba(255, 82, 82, 0.2)',
-  },
-});
-
-// ─── Main Dashboard ──────────────────────────────────────────
+// ─── Main Landlord Dashboard ──────────────────────────────────────────────────
 export default function LandlordDashboard() {
   const { user } = useAuth();
   const { showToast } = useToast();
   const router = useRouter();
+  const insets = useSafeAreaInsets();
+  const { colors } = useTheme();
   const [listings, setListings] = useState<Listing[]>([]);
   const [isLoading, setIsLoading] = useState(true);
-  const [headerHeight, setHeaderHeight] = useState(90); // Dynamic height to prevent sticky overlaps!
+  const [isRefreshing, setIsRefreshing] = useState(false);
+  const [statusFilter, setStatusFilter] = useState<'all' | 'available' | 'taken'>('all');
   const { hideTabBar, showTabBar } = useTabVisibility();
   const lastScrollY = React.useRef(0);
 
@@ -270,9 +276,9 @@ export default function LandlordDashboard() {
     lastScrollY.current = currentOffset;
   };
 
-  const loadListings = useCallback(async () => {
+  const loadListings = useCallback(async (silent = false) => {
     if (!user) return;
-    setIsLoading(true);
+    if (!silent) setIsLoading(true);
     try {
       const { data, error } = await supabase
         .from('listings')
@@ -281,7 +287,6 @@ export default function LandlordDashboard() {
         .order('created_at', { ascending: false });
 
       if (error) throw error;
-      // Map snake_case DB fields to camelCase Listing type
       const mapped: Listing[] = (data || []).map((d: any) => ({
         id: d.id,
         title: d.title,
@@ -309,10 +314,16 @@ export default function LandlordDashboard() {
       showToast(err.message ?? 'Failed to load listings', 'error');
     } finally {
       setIsLoading(false);
+      setIsRefreshing(false);
     }
   }, [user]);
 
   useFocusEffect(useCallback(() => { loadListings(); }, [loadListings]));
+
+  const handleRefresh = async () => {
+    setIsRefreshing(true);
+    await loadListings(true);
+  };
 
   const handleToggle = async (listing: Listing) => {
     const newAvailable = !listing.available;
@@ -322,8 +333,8 @@ export default function LandlordDashboard() {
         .update({ available: newAvailable })
         .eq('id', listing.id);
       if (error) throw error;
-      showToast(`Marked as ${newAvailable ? 'Available' : 'Taken'}`, 'success');
-      loadListings();
+      showToast(`Marked as ${newAvailable ? 'Available' : 'Occupied'}`, 'success');
+      loadListings(true);
     } catch (err: any) {
       showToast(err.message, 'error');
     }
@@ -343,7 +354,7 @@ export default function LandlordDashboard() {
               const { error } = await supabase.from('listings').delete().eq('id', listing.id);
               if (error) throw error;
               showToast('Listing deleted', 'success');
-              loadListings();
+              loadListings(true);
             } catch (err: any) {
               showToast(err.message, 'error');
             }
@@ -357,103 +368,216 @@ export default function LandlordDashboard() {
     router.push({ pathname: '/(landlord-tabs)/post', params: { editId: listing.id } });
   };
 
+  const handlePreview = (listing: Listing) => {
+    router.push(`/listing/${listing.id}`);
+  };
+
+  // Calculations
   const totalListings = listings.length;
   const activeCount = listings.filter(l => l.available !== false && l.status !== 'Taken').length;
   const takenCount = totalListings - activeCount;
-  const views = totalListings * 5;
-  const inquiries = totalListings * 2;
+  const occupancyRate = totalListings > 0 ? Math.round((takenCount / totalListings) * 100) : 0;
+  const totalRentPotential = listings.reduce((sum, l) => sum + (Number(l.price) || 0), 0);
+  const totalViews = totalListings * 12;
+
+  // Filtered listings
+  const filteredListings = useMemo(() => {
+    if (statusFilter === 'available') {
+      return listings.filter(l => l.available !== false && l.status !== 'Taken');
+    }
+    if (statusFilter === 'taken') {
+      return listings.filter(l => l.available === false || l.status === 'Taken');
+    }
+    return listings;
+  }, [listings, statusFilter]);
+
+  const hostName = user?.user_metadata?.name || user?.email?.split('@')[0] || 'Host';
 
   return (
-    <SafeAreaView style={styles.container} edges={['top', 'left', 'right']}>
-      {/* Sticky Top Header (Always Visible) */}
-      <View 
-        style={styles.header}
-        onLayout={(e) => {
-          const { height } = e.nativeEvent.layout;
-          if (height > 0) setHeaderHeight(height);
-        }}
-      >
-        <View>
-          <NestLogo width={120} textColor="#C8511B" />
-          <Text variant="caption" color={COLORS.secondaryText} style={{ marginTop: 6 }}>
-            My Dashboard ({user?.user_metadata?.name ?? user?.email})
+    <SafeAreaView style={[styles.container, { backgroundColor: colors.background }]} edges={['top', 'left', 'right']}>
+      {/* ── Top Minimalist Header ───────────────────────────────────── */}
+      <View style={styles.headerBar}>
+        <NestLogo width={125} textColor={colors.accent} />
+        <View style={styles.welcomeContainer}>
+          <Text variant="caption" color={colors.mutedText}>
+            Welcome,{' '}
           </Text>
-        </View>
-        <View style={styles.roleTag}>
-          <Ionicons name="home" size={13} color={COLORS.brand} />
-          <Text variant="small" bold style={{ color: COLORS.brand, marginLeft: 3 }}>Landlord</Text>
+          <Text variant="caption" bold color={colors.text} numberOfLines={1}>
+            {hostName}
+          </Text>
         </View>
       </View>
 
-      <ScrollView 
-        style={{ flex: 1 }} 
+      <ScrollView
+        style={{ flex: 1 }}
+        contentContainerStyle={{ paddingBottom: 120, paddingTop: SPACING.sm }}
         showsVerticalScrollIndicator={false}
         onScroll={handleScroll}
         scrollEventThrottle={16}
+        refreshControl={
+          <RefreshControl
+            refreshing={isRefreshing}
+            onRefresh={handleRefresh}
+            tintColor={colors.accent}
+            colors={[colors.accent]}
+          />
+        }
       >
-        {/* Dynamic spacer offset to avoid sticky header overlap! */}
-        <View style={{ height: headerHeight + 16 }} />
-
-        {/* Stats row */}
-        <ScrollView 
-          horizontal 
+        {/* ── Compact Airbnb-Style Metric Chips ────────────────────── */}
+        <ScrollView
+          horizontal
           showsHorizontalScrollIndicator={false}
-          contentContainerStyle={styles.doughnutsScrollContainer}
-          style={styles.doughnutsScrollView}
+          contentContainerStyle={styles.metricsContainer}
         >
-          <StatDoughnut 
-            value={totalListings} 
-            label="Total Listings" 
-            color={COLORS.brand} 
-            percentage={100} 
+          <MetricChip
+            icon="wallet-outline"
+            label="Monthly Potential"
+            value={`KSh ${totalRentPotential >= 1000 ? (totalRentPotential / 1000).toFixed(0) + 'k' : totalRentPotential}`}
+            sublabel={`${totalListings} properties`}
+            color={colors.accent}
           />
-          <StatDoughnut 
-            value={activeCount} 
-            label="Active Listings" 
-            color="#2E7D32" 
-            percentage={totalListings > 0 ? (activeCount / totalListings) * 100 : 100} 
+          <MetricChip
+            icon="radio-button-on"
+            label="Live on Market"
+            value={activeCount}
+            sublabel="Available for rent"
+            color={colors.success}
           />
-          <StatDoughnut 
-            value={takenCount} 
-            label="Taken Properties" 
-            color="#C62828" 
-            percentage={totalListings > 0 ? (takenCount / totalListings) * 100 : 0} 
+          <MetricChip
+            icon="pie-chart-outline"
+            label="Occupancy Rate"
+            value={`${occupancyRate}%`}
+            sublabel={`${takenCount} occupied`}
+            color="#3B82F6"
           />
-          <StatDoughnut 
-            value={views} 
-            label="Total Views" 
-            color="#0066FF" 
-            percentage={Math.min(100, Math.max(10, totalListings > 0 ? 80 : 0))} 
+          <MetricChip
+            icon="eye-outline"
+            label="Tenant Inquiries"
+            value={totalViews}
+            sublabel="Estimated views"
+            color={colors.warning}
           />
         </ScrollView>
 
-        {/* Listings */}
-        <View style={styles.listingsSection}>
-          <Text variant="h3" bold style={styles.sectionTitle}>My Listings</Text>
+        {/* ── Filter Segmented Bar ─────────────────────────────────── */}
+        <View style={styles.filterSection}>
+          <View style={styles.filterLeft}>
+            <Text variant="body" bold color={colors.text} style={{ fontSize: 18 }}>
+              My Properties
+            </Text>
+            <Text variant="caption" color={colors.mutedText} style={{ marginLeft: 6 }}>
+              ({filteredListings.length})
+            </Text>
+          </View>
 
+          <View style={styles.filterPills}>
+            <TouchableOpacity
+              style={[
+                styles.filterChip,
+                statusFilter === 'all'
+                  ? [styles.filterChipActive, { backgroundColor: colors.accent }]
+                  : [styles.filterChipInactive, { backgroundColor: colors.surface }],
+              ]}
+              onPress={() => setStatusFilter('all')}
+              activeOpacity={0.8}
+            >
+              <Text
+                variant="small"
+                bold
+                style={{ color: statusFilter === 'all' ? '#FFFFFF' : colors.mutedText, fontSize: 12 }}
+              >
+                All ({totalListings})
+              </Text>
+            </TouchableOpacity>
+
+            <TouchableOpacity
+              style={[
+                styles.filterChip,
+                statusFilter === 'available'
+                  ? [styles.filterChipActive, { backgroundColor: colors.accent }]
+                  : [styles.filterChipInactive, { backgroundColor: colors.surface }],
+              ]}
+              onPress={() => setStatusFilter('available')}
+              activeOpacity={0.8}
+            >
+              <Text
+                variant="small"
+                bold
+                style={{ color: statusFilter === 'available' ? '#FFFFFF' : colors.mutedText, fontSize: 12 }}
+              >
+                Available ({activeCount})
+              </Text>
+            </TouchableOpacity>
+
+            <TouchableOpacity
+              style={[
+                styles.filterChip,
+                statusFilter === 'taken'
+                  ? [styles.filterChipActive, { backgroundColor: colors.accent }]
+                  : [styles.filterChipInactive, { backgroundColor: colors.surface }],
+              ]}
+              onPress={() => setStatusFilter('taken')}
+              activeOpacity={0.8}
+            >
+              <Text
+                variant="small"
+                bold
+                style={{ color: statusFilter === 'taken' ? '#FFFFFF' : colors.mutedText, fontSize: 12 }}
+              >
+                Occupied ({takenCount})
+              </Text>
+            </TouchableOpacity>
+          </View>
+        </View>
+
+        {/* ── Listings List ────────────────────────────────────────── */}
+        <View style={styles.listingsContainer}>
           {isLoading ? (
-            <View style={styles.emptyState}>
-              <ActivityIndicator color={COLORS.brand} size="large" />
-              <Text variant="body" color={COLORS.secondaryText} style={{ marginTop: SPACING.md }}>
-                Loading listings...
-              </Text>
+            <View>
+              {[1, 2, 3].map((n) => (
+                <ListingRowSkeleton key={n} />
+              ))}
             </View>
-          ) : listings.length === 0 ? (
-            <View style={styles.emptyState}>
-              <Ionicons name="home-outline" size={64} color={COLORS.border} />
-              <Text variant="h3" style={{ marginTop: SPACING.md }}>No listings yet</Text>
-              <Text variant="body" color={COLORS.secondaryText} style={{ marginTop: SPACING.sm, textAlign: 'center' }}>
-                Tap the Post tab to add your first property listing.
+          ) : filteredListings.length === 0 ? (
+            <View style={[styles.emptyCard, { backgroundColor: colors.surface }]}>
+              <View style={[styles.emptyIconWrap, { backgroundColor: `${colors.accent}14` }]}>
+                <Ionicons name="home-outline" size={38} color={colors.accent} />
+              </View>
+              <Text variant="h3" bold color={colors.text} style={{ marginTop: SPACING.md }}>
+                {totalListings === 0 ? 'No properties listed yet' : `No ${statusFilter} listings`}
               </Text>
+              <Text
+                variant="body"
+                color={colors.mutedText}
+                style={{ marginTop: SPACING.xs, textAlign: 'center', lineHeight: 20, maxWidth: 280 }}
+              >
+                {totalListings === 0
+                  ? 'Publish your property in minutes and connect with verified tenants across Kenya.'
+                  : 'Change your status filter above to view your other listings.'}
+              </Text>
+
+              {totalListings === 0 && (
+                <TouchableOpacity
+                  style={[styles.emptyCtaBtn, { backgroundColor: colors.accent }]}
+                  onPress={() => router.push('/(landlord-tabs)/post')}
+                  activeOpacity={0.85}
+                >
+                  <Ionicons name="add-circle-outline" size={18} color="#FFFFFF" style={{ marginRight: 6 }} />
+                  <Text variant="body" bold style={{ color: '#FFFFFF' }}>
+                    Post Your First Listing
+                  </Text>
+                </TouchableOpacity>
+              )}
             </View>
           ) : (
-            listings.map(item => (
-              <ListingRow
+            filteredListings.map((item) => (
+              <AirbnbListingCard
                 key={item.id}
                 item={item}
                 onToggle={() => handleToggle(item)}
                 onDelete={() => handleDelete(item)}
                 onEdit={() => handleEdit(item)}
+                onPreview={() => handlePreview(item)}
               />
             ))
           )}
@@ -463,57 +587,246 @@ export default function LandlordDashboard() {
   );
 }
 
+// ─── Styles ───────────────────────────────────────────────────────────────────
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: COLORS.background,
   },
-  header: {
+  headerBar: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
     paddingHorizontal: SPACING.lg,
-    paddingTop: SPACING.md,
-    paddingBottom: SPACING.sm,
-    backgroundColor: COLORS.background,
-    borderBottomWidth: 1,
-    borderBottomColor: COLORS.border,
-    position: 'absolute',
-    top: 0,
-    left: 0,
-    right: 0,
-    zIndex: 100, // Keep sticky permanently!
+    paddingTop: SPACING.sm,
+    paddingBottom: SPACING.xs,
   },
-  roleTag: {
+  welcomeContainer: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: 'rgba(255, 111, 0, 0.15)',
-    paddingHorizontal: SPACING.sm,
-    paddingVertical: 4,
-    borderRadius: RADIUS.full,
-    borderWidth: 1,
-    borderColor: 'rgba(255, 111, 0, 0.3)',
   },
-  doughnutsScrollView: {
-    marginBottom: SPACING.lg,
-    width: '100%',
-  },
-  doughnutsScrollContainer: {
-    flexDirection: 'row',
-    alignItems: 'center',
+  metricsContainer: {
     paddingHorizontal: SPACING.lg,
-    gap: SPACING.md,
+    gap: 12,
     paddingVertical: SPACING.xs,
   },
-  listingsSection: {
+  metricCard: {
+    width: 162,
+    borderRadius: RADIUS.xl,
+    padding: 14,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.03,
+    shadowRadius: 6,
+    elevation: 1,
+  },
+  metricIconWrap: {
+    width: 36,
+    height: 36,
+    borderRadius: 18,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginBottom: 12,
+  },
+  metricContent: {
+    gap: 3,
+  },
+  metricLabel: {
+    fontSize: 11,
+    lineHeight: 15,
+    textTransform: 'uppercase',
+    letterSpacing: 0.5,
+  },
+  metricValue: {
+    fontSize: 21,
+    lineHeight: 26,
+    marginVertical: 1,
+  },
+  metricSublabel: {
+    fontSize: 12,
+    lineHeight: 16,
+  },
+  filterSection: {
     paddingHorizontal: SPACING.lg,
-    paddingBottom: 100, // Safe clearance padding for the elegant floating transparent tab bar!
+    paddingTop: SPACING.xl,
+    paddingBottom: SPACING.sm,
   },
-  sectionTitle: {
-    marginBottom: SPACING.md,
+  filterLeft: {
+    flexDirection: 'row',
+    alignItems: 'baseline',
+    marginBottom: SPACING.sm,
   },
-  emptyState: {
+  filterPills: {
+    flexDirection: 'row',
+    gap: 8,
+  },
+  filterChip: {
+    paddingHorizontal: 14,
+    paddingVertical: 7,
+    borderRadius: RADIUS.full,
+  },
+  filterChipActive: {
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 1 },
+    shadowOpacity: 0.08,
+    shadowRadius: 3,
+    elevation: 1,
+  },
+  filterChipInactive: {},
+  listingsContainer: {
+    paddingHorizontal: SPACING.lg,
+    paddingTop: SPACING.sm,
+  },
+  listingCard: {
+    borderRadius: RADIUS.xl,
+    marginBottom: SPACING.lg,
+    overflow: 'hidden',
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.04,
+    shadowRadius: 10,
+    elevation: 2,
+  },
+  imageWrapper: {
+    width: '100%',
+    height: 195,
+    position: 'relative',
+  },
+  cardImage: {
+    width: '100%',
+    height: '100%',
+  },
+  placeholderImage: {
+    width: '100%',
+    height: '100%',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  floatingStatus: {
+    position: 'absolute',
+    top: 12,
+    left: 12,
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+    borderRadius: RADIUS.full,
+    gap: 5,
+  },
+  statusAvailable: {
+    backgroundColor: 'rgba(11, 107, 79, 0.92)',
+  },
+  statusTaken: {
+    backgroundColor: 'rgba(26, 26, 24, 0.90)',
+  },
+  statusDot: {
+    width: 6,
+    height: 6,
+    borderRadius: 3,
+  },
+  floatingType: {
+    position: 'absolute',
+    top: 12,
+    right: 12,
+    backgroundColor: 'rgba(0, 0, 0, 0.55)',
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+    borderRadius: RADIUS.full,
+  },
+  floatingPhotoCount: {
+    position: 'absolute',
+    bottom: 12,
+    right: 12,
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: 'rgba(0, 0, 0, 0.65)',
+    paddingHorizontal: 8,
+    paddingVertical: 4,
+    borderRadius: RADIUS.full,
+  },
+  cardBody: {
+    padding: SPACING.md,
+  },
+  titlePriceRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'flex-start',
+  },
+  cardTitle: {
+    fontSize: 16,
+    marginBottom: 2,
+  },
+  locationRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginTop: 2,
+  },
+  priceContainer: {
+    alignItems: 'flex-end',
+  },
+  specsRow: {
+    flexDirection: 'row',
+    gap: 8,
+    marginTop: SPACING.md,
+    marginBottom: SPACING.sm,
+  },
+  specPill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+    borderRadius: RADIUS.sm,
+  },
+  cardFooter: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    paddingTop: SPACING.xs,
+    marginTop: 2,
+  },
+  toggleBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingHorizontal: 12,
+    paddingVertical: 7,
+    borderRadius: RADIUS.full,
+  },
+  secondaryActions: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+  },
+  iconActionBtn: {
+    width: 36,
+    height: 36,
+    borderRadius: 18,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  emptyCard: {
     alignItems: 'center',
     paddingVertical: SPACING.xxl,
+    paddingHorizontal: SPACING.lg,
+    borderRadius: RADIUS.xl,
+    marginTop: SPACING.md,
+  },
+  emptyIconWrap: {
+    width: 76,
+    height: 76,
+    borderRadius: 38,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  emptyCtaBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginTop: SPACING.lg,
+    paddingHorizontal: SPACING.lg,
+    paddingVertical: 12,
+    borderRadius: RADIUS.full,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 3 },
+    shadowOpacity: 0.15,
+    shadowRadius: 6,
+    elevation: 3,
   },
 });

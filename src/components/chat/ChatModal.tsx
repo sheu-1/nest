@@ -84,6 +84,7 @@ export const ChatModal: React.FC<ChatModalProps> = ({
   // Animated values for the "Message Sent" drop-down notification banner
   const notificationAnim = useRef(new Animated.Value(-100)).current;
   const flatListRef = useRef<FlatList>(null);
+  const isSendingRef = useRef(false);
 
   // 1. Fetch or Create Conversation
   useEffect(() => {
@@ -153,11 +154,24 @@ export const ChatModal: React.FC<ChatModalProps> = ({
           filter: `conversation_id=eq.${conversationId}`,
         },
         (payload) => {
-          const newMsg = payload.new as Message;
+          const newMsg = payload.new as any;
+          if (!newMsg || !newMsg.id) return;
+          const msgText = newMsg.text || newMsg.body;
+
           // Avoid duplicate messages
           setMessages((prev) => {
             if (prev.some((m) => m.id === newMsg.id)) return prev;
-            return [...prev, newMsg];
+
+            const tempIdx = prev.findIndex(
+              (m) => m.id.startsWith('temp-') && m.sender_id === newMsg.sender_id && ((m as any).text === msgText || (m as any).body === msgText)
+            );
+            if (tempIdx !== -1) {
+              const next = [...prev];
+              next[tempIdx] = { ...newMsg, text: msgText };
+              return next;
+            }
+
+            return [...prev, { ...newMsg, text: msgText }];
           });
           // Scroll to end
           setTimeout(() => flatListRef.current?.scrollToEnd({ animated: true }), 100);
@@ -189,9 +203,10 @@ export const ChatModal: React.FC<ChatModalProps> = ({
 
   // 4. Send Message Function
   const handleSendMessage = async () => {
-    if (!inputText.trim() || !user || !conversationId) return;
-
     const messageText = inputText.trim();
+    if (!messageText || !user || !conversationId || isSendingRef.current) return;
+
+    isSendingRef.current = true;
     setInputText('');
 
     const tempId = `temp-${Date.now()}`;
@@ -212,15 +227,26 @@ export const ChatModal: React.FC<ChatModalProps> = ({
 
     try {
       // 1. Insert message into messages table
-      const { error: msgErr } = await supabase
+      const { data: inserted, error: msgErr } = await supabase
         .from('messages')
         .insert({
           conversation_id: conversationId,
           sender_id: user.id,
           text: messageText,
-        });
+        })
+        .select('*')
+        .single();
 
       if (msgErr) throw msgErr;
+
+      if (inserted) {
+        setMessages((prev) => {
+          if (prev.some((m) => m.id === inserted.id)) {
+            return prev.filter((m) => m.id !== tempId);
+          }
+          return prev.map((m) => (m.id === tempId ? { ...inserted, text: inserted.text || inserted.body } : m));
+        });
+      }
 
       // 2. Update conversations table last_message and timestamp
       await supabase
@@ -233,7 +259,10 @@ export const ChatModal: React.FC<ChatModalProps> = ({
 
     } catch (err: any) {
       console.error('Supabase message send failed:', err.message);
+      setMessages((prev) => prev.filter((m) => m.id !== tempId));
       Alert.alert('Error', 'Failed to send message.');
+    } finally {
+      isSendingRef.current = false;
     }
   };
 
@@ -356,7 +385,7 @@ export const ChatModal: React.FC<ChatModalProps> = ({
         >
           <View style={styles.footer}>
             <TextInput
-              style={[styles.input, { maxHeight: 80 }]}
+              style={styles.input}
               placeholder="Type your message..."
               value={inputText}
               onChangeText={setInputText}
@@ -368,7 +397,7 @@ export const ChatModal: React.FC<ChatModalProps> = ({
               onPress={handleSendMessage}
               disabled={!inputText.trim()}
             >
-              <Ionicons name="paper-plane" size={18} color={COLORS.white} />
+              <Ionicons name="paper-plane" size={20} color={COLORS.white} />
             </TouchableOpacity>
           </View>
         </KeyboardAvoidingView>
@@ -511,36 +540,36 @@ const styles = StyleSheet.create({
   footer: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: COLORS.card, // Deep dark chocolate input footer!
-    paddingHorizontal: SPACING.lg,
-    paddingVertical: SPACING.md,
-    borderTopWidth: 1,
-    borderTopColor: COLORS.border,
-    gap: 8,
+    backgroundColor: COLORS.background,
+    paddingHorizontal: SPACING.md,
+    paddingVertical: SPACING.sm,
+    gap: 10,
   },
   input: {
     flex: 1,
-    backgroundColor: COLORS.background,
-    borderRadius: RADIUS.full,
-    paddingHorizontal: SPACING.lg,
-    paddingVertical: 10,
-    fontSize: 14,
+    minHeight: 50,
+    maxHeight: 125,
+    backgroundColor: COLORS.surface || '#fff',
+    borderRadius: 25,
+    paddingHorizontal: 18,
+    paddingVertical: 12,
+    fontSize: 16,
     color: COLORS.text,
     borderWidth: 1,
     borderColor: COLORS.border,
   },
   sendButton: {
-    width: 40,
-    height: 40,
-    borderRadius: 20,
-    backgroundColor: COLORS.brand, // Brand orange!
+    width: 50,
+    height: 50,
+    borderRadius: 25,
+    backgroundColor: COLORS.brand,
     alignItems: 'center',
     justifyContent: 'center',
     shadowColor: COLORS.brand,
-    shadowOffset: { width: 0, height: 3 },
+    shadowOffset: { width: 0, height: 2 },
     shadowOpacity: 0.2,
-    shadowRadius: 5,
-    elevation: 3,
+    shadowRadius: 4,
+    elevation: 2,
   },
   sendButtonDisabled: {
     backgroundColor: COLORS.border,

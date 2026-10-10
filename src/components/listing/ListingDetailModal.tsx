@@ -50,7 +50,6 @@ const VideoItem = ({ uri, style }: { uri: string; style: any }) => {
     <VideoView 
       style={style} 
       player={player} 
-      allowsFullscreen 
       nativeControls
       contentFit="cover"
     />
@@ -83,12 +82,11 @@ export const ListingDetailModal: React.FC<Props> = ({
   const [reviewComment, setReviewComment] = useState('');
 
   const [activeIndex, setActiveIndex] = useState(0);
-  const onViewableItemsChanged = useRef(({ viewableItems }: any) => {
-    if (viewableItems.length > 0) {
-      setActiveIndex(viewableItems[0].index || 0);
-    }
-  }).current;
-  const viewabilityConfig = useRef({ viewAreaCoveragePercentThreshold: 50 }).current;
+  const handleCarouselScroll = (event: any) => {
+    const offsetX = event.nativeEvent.contentOffset.x;
+    const index = Math.round(offsetX / width);
+    setActiveIndex(index);
+  };
 
   // ── Directions state ────────────────────────────────────────
   const [showDirectionsModal, setShowDirectionsModal] = useState(false);
@@ -146,6 +144,7 @@ export const ListingDetailModal: React.FC<Props> = ({
   };
 
   const handleOpenDirections = () => {
+    if (!user) { require('expo-router').router.push('/(auth)/sign-in'); onClose(); return; }
     setShowDirectionsModal(true);
     getUserLocation();
   };
@@ -222,10 +221,10 @@ export const ListingDetailModal: React.FC<Props> = ({
         };
         setReviews(prev => [newReview, ...prev]);
         setReviewComment('');
-        Alert.alert('Success', 'Review submitted successfully!');
+        // Silent success — input clears as confirmation
       } else {
         setReviewComment('');
-        Alert.alert('Success', 'Review posted successfully!');
+        // Silent success — input clears as confirmation
         loadReviews();
       }
     } catch (e: any) {
@@ -240,9 +239,10 @@ export const ListingDetailModal: React.FC<Props> = ({
   const handleShare = async () => {
     if (!listing) return;
     try {
-      const link = require('expo-linking').createURL(`listing/${listing.id}`);
+      const shareUrl = `https://nesthouse.app/listing/${listing.id}`;
       await Share.share({
-        message: `Check out this property on Nest: ${listing.title} - ${listing.price.toLocaleString()} Ksh/mo\nLocation: ${formatFriendlyLocation(listing.location)}\n\nLink: ${link}`,
+        message: `Check out this property on Nest: ${listing.title} - KSh ${listing.price.toLocaleString()}/mo\nLocation: ${formatFriendlyLocation(listing.location)}\n\n${shareUrl}`,
+        url: shareUrl,
       });
     } catch (error) {
       console.error('Error sharing', error);
@@ -250,6 +250,7 @@ export const ListingDetailModal: React.FC<Props> = ({
   };
 
   const handleWhatsAppConnect = () => {
+    if (!user) { require('expo-router').router.push('/(auth)/sign-in'); onClose(); return; }
     if (!listing) return;
     let rawPhone = listing.phone || (listing.landlord as any)?.phone || '0700000000';
     let cleanPhone = rawPhone.replace(/\D/g, '');
@@ -294,8 +295,8 @@ export const ListingDetailModal: React.FC<Props> = ({
                 horizontal
                 pagingEnabled
                 showsHorizontalScrollIndicator={false}
-                onViewableItemsChanged={onViewableItemsChanged}
-                viewabilityConfig={viewabilityConfig}
+                onScroll={handleCarouselScroll}
+                scrollEventThrottle={16}
                 keyExtractor={(item, index) => index.toString()}
                 renderItem={({ item }) => {
                   const isVideo = isVideoUri(item);
@@ -312,16 +313,10 @@ export const ListingDetailModal: React.FC<Props> = ({
                 )}
               />
               {listing.images && listing.images.length > 1 && (
-                <View style={styles.paginationContainer}>
-                  {listing.images.map((_, index) => (
-                    <View
-                      key={index}
-                      style={[
-                        styles.paginationDot,
-                        index === activeIndex && styles.paginationDotActive
-                      ]}
-                    />
-                  ))}
+                <View style={[styles.paginationContainer, { flexDirection: 'row', justifyContent: 'center' }]}>
+                  <View style={{ backgroundColor: 'rgba(0,0,0,0.5)', borderRadius: 12, paddingHorizontal: 10, paddingVertical: 4 }}>
+                    <Text style={{ color: '#fff', fontSize: 13, fontWeight: '700' }}>{activeIndex + 1}/{listing.images.length}</Text>
+                  </View>
                 </View>
               )}
             </View>
@@ -368,7 +363,7 @@ export const ListingDetailModal: React.FC<Props> = ({
                 </View>
               </View>
               <Text variant="h1" color={COLORS.brand}>
-                KSh {listing.price.toLocaleString()}
+                KSh {listing.price.toLocaleString()}{listing.listing_purpose === 'sale' ? '' : ' / mo'}
               </Text>
             </View>
 
@@ -419,6 +414,8 @@ export const ListingDetailModal: React.FC<Props> = ({
                   }}
                   scrollEnabled={false}
                   zoomEnabled={false}
+                  cacheEnabled={true}
+                  liteMode={true}
                 >
                   <Marker 
                     coordinate={{
@@ -460,7 +457,10 @@ export const ListingDetailModal: React.FC<Props> = ({
               </View>
               <TouchableOpacity 
                 style={styles.chatButton}
-                onPress={() => onOpenChat?.(listing.id)}
+                onPress={() => {
+                  if (!user) { require('expo-router').router.push('/(auth)/sign-in'); onClose(); return; }
+                  onOpenChat?.(listing.id);
+                }}
               >
                 <Ionicons name="chatbubble-ellipses-outline" size={24} color={COLORS.brand} />
               </TouchableOpacity>
@@ -737,7 +737,7 @@ const styles = StyleSheet.create({
     backgroundColor: COLORS.white,
   },
   overlay: {
-    ...StyleSheet.absoluteFillObject,
+    ...StyleSheet.absoluteFill,
   },
 
   headerButtons: {

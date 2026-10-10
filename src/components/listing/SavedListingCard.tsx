@@ -2,7 +2,8 @@ import React from 'react';
 import { View, StyleSheet, Image, TouchableOpacity } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { Listing } from '../../types';
-import { COLORS, RADIUS, SPACING } from '../../constants/theme';
+import { RADIUS, SPACING } from '../../constants/theme';
+import { useTheme } from '../../hooks/useTheme';
 import { Text } from '../ui/Typography';
 import { formatFriendlyLocation } from './ListingCard';
 
@@ -13,39 +14,47 @@ interface Props {
 }
 
 export const SavedListingCard: React.FC<Props> = ({ listing, onPress, onToggleSave }) => {
+  const { colors } = useTheme();
+
   return (
     <TouchableOpacity 
-      style={styles.container} 
+      style={[
+        styles.container,
+        {
+          backgroundColor: colors.surface,
+          borderColor: colors.hairline,
+        }
+      ]} 
       activeOpacity={0.7} 
       onPress={() => onPress(listing)}
     >
       <Image 
         source={{ uri: listing.images[0] || 'https://via.placeholder.com/150' }} 
-        style={styles.image} 
+        style={[styles.image, { backgroundColor: colors.hairline }]} 
       />
       
       <View style={styles.content}>
         <View style={styles.headerRow}>
-          <Text variant="body" bold numberOfLines={1} style={styles.title}>
+          <Text variant="body" bold numberOfLines={1} style={{ flex: 1, marginRight: SPACING.sm, color: colors.text, fontSize: 15 }}>
             {listing.title}
           </Text>
           <TouchableOpacity 
             onPress={() => onToggleSave?.(listing.id)}
             hitSlop={{ top: 10, right: 10, bottom: 10, left: 10 }}
           >
-            <Ionicons name="heart" size={22} color="#FF3040" />
+            <Ionicons name="heart" size={22} color={colors.saved} />
           </TouchableOpacity>
         </View>
 
-        <Text variant="small" style={styles.location} numberOfLines={1}>
+        <Text variant="small" color={colors.mutedText} numberOfLines={1} style={{ marginTop: 2 }}>
           📍 {formatFriendlyLocation(listing.location)}
         </Text>
 
-        <Text variant="body" bold style={styles.price}>
+        <Text variant="body" bold color={colors.text} style={{ marginTop: 4 }}>
           KSh {listing.price.toLocaleString()} / mo
         </Text>
 
-        <Text variant="small" style={styles.specs}>
+        <Text variant="small" color={colors.mutedText} style={{ marginTop: 4 }}>
           {listing.beds} beds • {listing.baths} baths
         </Text>
       </View>
@@ -56,12 +65,10 @@ export const SavedListingCard: React.FC<Props> = ({ listing, onPress, onToggleSa
 const styles = StyleSheet.create({
   container: {
     flexDirection: 'row',
-    backgroundColor: COLORS.card,
     borderRadius: RADIUS.lg,
     padding: SPACING.sm,
     marginBottom: SPACING.md,
     borderWidth: 1,
-    borderColor: COLORS.border,
     shadowColor: '#000',
     shadowOffset: { width: 0, height: 2 },
     shadowOpacity: 0.05,
@@ -72,7 +79,6 @@ const styles = StyleSheet.create({
     width: 100,
     height: 100,
     borderRadius: RADIUS.md,
-    backgroundColor: COLORS.border,
   },
   content: {
     flex: 1,
@@ -85,22 +91,5 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     alignItems: 'flex-start',
   },
-  title: {
-    flex: 1,
-    marginRight: SPACING.sm,
-    color: COLORS.text,
-    fontSize: 15,
-  },
-  location: {
-    color: COLORS.secondaryText,
-    marginTop: 2,
-  },
-  price: {
-    color: COLORS.text,
-    marginTop: 4,
-  },
-  specs: {
-    color: COLORS.secondaryText,
-    marginTop: 4,
-  },
 });
+

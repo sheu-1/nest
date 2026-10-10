@@ -1,94 +1,78 @@
 import React, { useEffect, useRef } from 'react';
-import { View, StyleSheet, Animated, Dimensions, Easing } from 'react-native';
+import { View, StyleSheet, Animated, Easing } from 'react-native';
 import NestLogo from './NestLogo';
 import { Text } from './Typography';
 
-const { width, height } = Dimensions.get('window');
-
-function LoadingDots() {
-  const dot1 = useRef(new Animated.Value(0.3)).current;
-  const dot2 = useRef(new Animated.Value(0.3)).current;
-  const dot3 = useRef(new Animated.Value(0.3)).current;
-
-  useEffect(() => {
-    const animate = (dot: Animated.Value, delay: number) => {
-      return Animated.loop(
-        Animated.sequence([
-          Animated.delay(delay),
-          Animated.timing(dot, {
-            toValue: 1,
-            duration: 400,
-            useNativeDriver: true,
-          }),
-          Animated.timing(dot, {
-            toValue: 0.3,
-            duration: 400,
-            useNativeDriver: true,
-          }),
-        ])
-      );
-    };
-
-    const anim1 = animate(dot1, 0);
-    const anim2 = animate(dot2, 150);
-    const anim3 = animate(dot3, 300);
-
-    anim1.start();
-    anim2.start();
-    anim3.start();
-
-    return () => {
-      anim1.stop();
-      anim2.stop();
-      anim3.stop();
-    };
-  }, []);
-
-  return (
-    <View style={styles.dotsContainer}>
-      <Animated.View style={[styles.dot, { opacity: dot1, transform: [{ scale: dot1 }] }]} />
-      <Animated.View style={[styles.dot, { opacity: dot2, transform: [{ scale: dot2 }] }]} />
-      <Animated.View style={[styles.dot, { opacity: dot3, transform: [{ scale: dot3 }] }]} />
-    </View>
-  );
-}
-
 export default function SplashScreen() {
   const containerOpacity = useRef(new Animated.Value(0)).current;
-  const logoScale = useRef(new Animated.Value(0.85)).current;
+  const logoScale = useRef(new Animated.Value(0.9)).current;
+  const barTranslateX = useRef(new Animated.Value(-50)).current;
 
   useEffect(() => {
     Animated.parallel([
       Animated.timing(containerOpacity, {
         toValue: 1,
-        duration: 300,
+        duration: 400,
         easing: Easing.in(Easing.ease),
         useNativeDriver: true,
       }),
       Animated.timing(logoScale, {
         toValue: 1.0,
-        duration: 1200,
-        easing: Easing.out(Easing.ease),
+        duration: 800,
+        easing: Easing.out(Easing.back(1.2)),
         useNativeDriver: true,
       }),
     ]).start();
+
+    // Loading bar pulse loop
+    Animated.loop(
+      Animated.sequence([
+        Animated.timing(barTranslateX, {
+          toValue: 50,
+          duration: 1200,
+          easing: Easing.inOut(Easing.quad),
+          useNativeDriver: true,
+        }),
+        Animated.timing(barTranslateX, {
+          toValue: -50,
+          duration: 1200,
+          easing: Easing.inOut(Easing.quad),
+          useNativeDriver: true,
+        }),
+      ])
+    ).start();
   }, []);
 
   return (
     <View style={styles.container}>
-      {/* Split background underlay */}
-      <View style={styles.backgroundSplit}>
-        <View style={styles.splitLeft} />
-        <View style={styles.splitRight} />
-      </View>
-
-      {/* Content wrapper */}
       <Animated.View style={[styles.content, { opacity: containerOpacity }]}>
         <Animated.View style={{ transform: [{ scale: logoScale }], alignItems: 'center' }}>
-          <NestLogo width={120} textColor="#FFFFFF" showText={false} />
-          <Text style={styles.tagline}>Find Your Perfect Home</Text>
+          <NestLogo
+            width={180}
+            textColor="#FBF7EF"
+            markColor="#FBF7EF"
+            cutColor="#0B6B4F"
+            layout="stacked"
+            showText={true}
+            centered
+          />
         </Animated.View>
       </Animated.View>
+
+      {/* Footer loading bar + tagline */}
+      <View style={styles.footer}>
+        <View style={styles.barTrack}>
+          <Animated.View
+            style={[
+              styles.barFill,
+              {
+                transform: [{ translateX: barTranslateX }],
+              },
+            ]}
+          />
+        </View>
+        <Text style={styles.tagline}>Homes, direct from landlords</Text>
+      </View>
     </View>
   );
 }
@@ -96,25 +80,9 @@ export default function SplashScreen() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: 'transparent',
+    backgroundColor: '#0B6B4F', // Solid brand green
     justifyContent: 'center',
     alignItems: 'center',
-  },
-  backgroundSplit: {
-    position: 'absolute',
-    top: 0,
-    left: 0,
-    right: 0,
-    bottom: 0,
-    flexDirection: 'row',
-  },
-  splitLeft: {
-    flex: 1,
-    backgroundColor: '#C8511B', // Brand orange
-  },
-  splitRight: {
-    flex: 1,
-    backgroundColor: '#0a0501', // Deep dark chocolate
   },
   content: {
     flex: 1,
@@ -122,29 +90,29 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     alignItems: 'center',
   },
-  tagline: {
-    color: '#FFFFFF',
-    fontSize: 18,
-    fontWeight: '300',
-    marginTop: 20,
-    letterSpacing: 0.5,
-    opacity: 0.9,
-  },
   footer: {
-    height: 40,
-    justifyContent: 'center',
+    paddingBottom: 48,
     alignItems: 'center',
   },
-  dotsContainer: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 8,
+  barTrack: {
+    width: 44,
+    height: 3,
+    borderRadius: 2,
+    backgroundColor: 'rgba(251, 247, 239, 0.25)',
+    overflow: 'hidden',
+    marginBottom: 14,
   },
-  dot: {
-    width: 10,
-    height: 10,
-    borderRadius: 5,
-    backgroundColor: '#FFFFFF',
+  barFill: {
+    width: 20,
+    height: 3,
+    borderRadius: 2,
+    backgroundColor: '#FBF7EF',
+  },
+  tagline: {
+    color: '#FBF7EF',
+    fontSize: 13,
+    fontWeight: '400',
+    letterSpacing: 0.4,
+    opacity: 0.85,
   },
 });

@@ -1,58 +1,47 @@
 import React, { createContext, useContext, useState, useCallback } from 'react';
 import { View, StyleSheet, Animated, SafeAreaView } from 'react-native';
 import { Text } from '../components/ui/Typography';
-import { COLORS, RADIUS, SPACING } from '../constants/theme';
+import { RADIUS, SPACING } from '../constants/theme';
+import { useTheme } from '../hooks/useTheme';
 import { Ionicons } from '@expo/vector-icons';
 
+export type ToastType = 'success' | 'error' | 'warning' | 'info';
+
 interface ToastContextType {
-  showToast: (message: string, type?: 'success' | 'error' | 'warning') => void;
+  showToast: (message: string, type?: ToastType) => void;
 }
 
 const ToastContext = createContext<ToastContextType | undefined>(undefined);
 
 export const ToastProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
-  const [message, setMessage] = useState('');
-  const [type, setType] = useState<'success' | 'error' | 'warning'>('success');
-  const [visible, setVisible] = useState(false);
-  const opacity = useState(new Animated.Value(0))[0];
+  const [message, setMessage]   = useState('');
+  const [type, setType]         = useState<ToastType>('success');
+  const [visible, setVisible]   = useState(false);
+  const opacity                 = useState(new Animated.Value(0))[0];
+  const { colors }              = useTheme();
 
-  const showToast = useCallback((msg: string, t: 'success' | 'error' | 'warning' = 'success') => {
+  const showToast = useCallback((msg: string, t: ToastType = 'success') => {
     setMessage(msg);
     setType(t);
     setVisible(true);
-
     Animated.sequence([
-      Animated.timing(opacity, {
-        toValue: 1,
-        duration: 300,
-        useNativeDriver: true,
-      }),
-      Animated.delay(2000),
-      Animated.timing(opacity, {
-        toValue: 0,
-        duration: 300,
-        useNativeDriver: true,
-      }),
+      Animated.timing(opacity, { toValue: 1,  duration: 250, useNativeDriver: true }),
+      Animated.delay(2200),
+      Animated.timing(opacity, { toValue: 0, duration: 300, useNativeDriver: true }),
     ]).start(() => setVisible(false));
   }, [opacity]);
+
+  const bgColor = type === 'success' ? colors.success : type === 'warning' ? colors.warning : type === 'info' ? colors.accent : colors.error;
+  const iconName = type === 'success' ? 'checkmark-circle' : type === 'warning' ? 'warning' : type === 'info' ? 'information-circle' : 'alert-circle';
 
   return (
     <ToastContext.Provider value={{ showToast }}>
       {children}
       {visible && (
-        <SafeAreaView style={styles.container} pointerEvents="none">
-          <Animated.View style={[
-            styles.toast,
-            { opacity, backgroundColor: type === 'success' ? '#2E7D32' : type === 'warning' ? '#F57C00' : '#C62828' }
-          ]}>
-            <Ionicons 
-              name={type === 'success' ? 'checkmark-circle' : type === 'warning' ? 'warning' : 'alert-circle'} 
-              size={20} 
-              color={COLORS.white} 
-            />
-            <Text color={COLORS.white} bold style={{ marginLeft: SPACING.sm }}>
-              {message}
-            </Text>
+        <SafeAreaView style={styles.overlay} pointerEvents="none">
+          <Animated.View style={[styles.toast, { opacity, backgroundColor: bgColor }]}>
+            <Ionicons name={iconName} size={18} color={colors.white} />
+            <Text bold color={colors.white} style={styles.msg}>{message}</Text>
           </Animated.View>
         </SafeAreaView>
       )}
@@ -61,13 +50,13 @@ export const ToastProvider: React.FC<{ children: React.ReactNode }> = ({ childre
 };
 
 export const useToast = () => {
-  const context = useContext(ToastContext);
-  if (!context) throw new Error('useToast must be used within ToastProvider');
-  return context;
+  const ctx = useContext(ToastContext);
+  if (!ctx) throw new Error('useToast must be used within ToastProvider');
+  return ctx;
 };
 
 const styles = StyleSheet.create({
-  container: {
+  overlay: {
     position: 'absolute',
     top: 50,
     left: 0,
@@ -79,12 +68,20 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     paddingHorizontal: SPACING.lg,
-    paddingVertical: SPACING.md,
+    paddingVertical: SPACING.sm + 2,
     borderRadius: RADIUS.full,
     shadowColor: '#000',
     shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.2,
-    shadowRadius: 4,
-    elevation: 5,
+    shadowOpacity: 0.15,
+    shadowRadius: 6,
+    elevation: 4,
+    maxWidth: '85%',
+  },
+  msg: {
+    marginLeft: SPACING.sm,
+    flexShrink: 1,
   },
 });
+
+
+

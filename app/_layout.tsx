@@ -19,26 +19,28 @@ import { COLORS } from '../src/constants/theme';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import SplashScreen from '../src/components/ui/SplashScreen';
+import { useNotifications } from '../src/hooks/useNotifications';
 
 function RootLayoutNav() {
   const { user, isLoading, onboardingCompleted, role } = useAuth();
   const segments = useSegments() as string[];
   const router = useRouter();
+  useNotifications(); // Register device for push notifications
 
   const [showSplash, setShowSplash] = useState(true);
   const splashOpacity = useRef(new Animated.Value(1)).current;
 
   useEffect(() => {
-    // Wait 2000ms (2 seconds), then fade out splash screen over 400ms
+    // Hold splash screen for 3.2 seconds, then smoothly fade out over 500ms
     const timer = setTimeout(() => {
       Animated.timing(splashOpacity, {
         toValue: 0,
-        duration: 400,
+        duration: 500,
         useNativeDriver: true,
       }).start(() => {
         setShowSplash(false);
       });
-    }, 2000);
+    }, 3200);
 
     return () => clearTimeout(timer);
   }, []);
@@ -112,34 +114,55 @@ function RootLayoutNav() {
     const inLandlordTabs = segments[0] === '(landlord-tabs)';
     const isRoot = !segments[0] || segments[0] === 'index' || segments[0] === '(tabs)';
     const isResetPassword = segments[0] === '(auth)' && segments.length > 1 && segments[1] === 'reset-password';
+    const isListingPath = segments[0] === 'listing';
 
-    if (isResetPassword) return;
+    if (isResetPassword || isListingPath) return;
 
-    // 1. Not onboarded → welcome screen
-    if (!onboardingCompleted && !inOnboardingGroup && !inAuthGroup) {
+    // 1. If actively in onboarding, NEVER redirect away unless user is already logged in
+    if (inOnboardingGroup) {
+      if (user) {
+        router.replace(role === 'landlord' ? '/(landlord-tabs)/dashboard' : '/(tenant-tabs)/browse');
+      }
+      return;
+    }
+
+    // 2. If actively in auth screens (sign-in, sign-up), NEVER redirect away unless already logged in
+    if (inAuthGroup) {
+      if (user) {
+        router.replace(role === 'landlord' ? '/(landlord-tabs)/dashboard' : '/(tenant-tabs)/browse');
+      }
+      return;
+    }
+
+    // 3. Logged-out / new user (!user)
+    if (!user) {
+      // First-time or logged-out user starting at root → go through onboarding
+      if (isRoot) {
+        router.replace('/(onboarding)/welcome');
+        return;
+      }
+      // Guest browsing tenant-tabs is permitted
+      if (inTenantTabs) {
+        return;
+      }
+      // Protected landlord tabs require sign-in
+      if (inLandlordTabs) {
+        router.replace('/(auth)/sign-in');
+        return;
+      }
+      // Any other screen for logged-out user → welcome screen
       router.replace('/(onboarding)/welcome');
       return;
     }
 
-    // 2. Onboarded but not logged in → sign in
-    if (onboardingCompleted && !user && !inAuthGroup) {
-      router.replace('/(auth)/sign-in');
-      return;
-    }
-
-    // 3. Logged in: send to correct tab group
-    if (onboardingCompleted && user) {
-      if (inAuthGroup || inOnboardingGroup || isRoot) {
-        // Redirect to appropriate home
-        if (role === 'landlord') {
-          router.replace('/(landlord-tabs)/dashboard');
-        } else {
-          router.replace('/(tenant-tabs)/browse');
-        }
+    // 4. Logged in (user !== null)
+    if (user) {
+      if (isRoot) {
+        router.replace(role === 'landlord' ? '/(landlord-tabs)/dashboard' : '/(tenant-tabs)/browse');
         return;
       }
 
-      // If a tenant somehow lands in landlord tabs (or vice versa), correct them
+      // If landlord lands in tenant tabs (or vice versa), correct them
       if (role === 'landlord' && inTenantTabs) {
         router.replace('/(landlord-tabs)/dashboard');
         return;
@@ -149,7 +172,6 @@ function RootLayoutNav() {
         return;
       }
     }
-
   }, [user, isLoading, onboardingCompleted, role, segments, showSplash]);
 
   return (
@@ -161,6 +183,8 @@ function RootLayoutNav() {
         <Stack.Screen name="(landlord-tabs)" />
         {/* Keep (tabs) registered so existing deep links don't crash */}
         <Stack.Screen name="(tabs)" />
+        <Stack.Screen name="listing/[id]" />
+        <Stack.Screen name="(landlord)/verify-id" options={{ presentation: 'modal' }} />
       </Stack>
 
       {(isLoading || showSplash) && (

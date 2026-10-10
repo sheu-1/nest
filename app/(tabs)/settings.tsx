@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import {
   View,
   StyleSheet,
@@ -11,18 +11,23 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useAuth } from '../../src/context/AuthContext';
 import { useRouter } from 'expo-router';
 import { Text } from '../../src/components/ui/Typography';
-import { COLORS, RADIUS, SPACING } from '../../src/constants/theme';
+import { RADIUS, SPACING } from '../../src/constants/theme';
+import { useTheme } from '../../src/hooks/useTheme';
 import { Button } from '../../src/components/ui/Button';
 import { useToast } from '../../src/context/ToastContext';
 import { storage } from '../../src/utils/storage';
 import { supabase } from '../../src/lib/supabase';
 
+const NOTIFICATIONS_KEY = '@nest_pref_notifications';
+const SHOW_PHONE_KEY = '@nest_pref_show_phone';
+
 // ─── Change Password Modal ───────────────────────────────────
-function ChangePasswordModal({ visible, onClose, accentColor }: { visible: boolean; onClose: () => void; accentColor: string }) {
-  const [currentPassword, setCurrentPassword] = useState('');
+function ChangePasswordModal({ visible, onClose }: { visible: boolean; onClose: () => void }) {
+  const { colors } = useTheme();
   const [newPassword, setNewPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
   const [isLoading, setIsLoading] = useState(false);
@@ -45,7 +50,6 @@ function ChangePasswordModal({ visible, onClose, accentColor }: { visible: boole
       const { error } = await supabase.auth.updateUser({ password: newPassword });
       if (error) throw error;
       showToast('Password changed successfully!', 'success');
-      setCurrentPassword('');
       setNewPassword('');
       setConfirmPassword('');
       onClose();
@@ -57,7 +61,6 @@ function ChangePasswordModal({ visible, onClose, accentColor }: { visible: boole
   };
 
   const handleClose = () => {
-    setCurrentPassword('');
     setNewPassword('');
     setConfirmPassword('');
     onClose();
@@ -66,44 +69,44 @@ function ChangePasswordModal({ visible, onClose, accentColor }: { visible: boole
   return (
     <Modal visible={visible} animationType="slide" transparent onRequestClose={handleClose}>
       <View style={cpModal.overlay}>
-        <View style={cpModal.sheet}>
+        <View style={[cpModal.sheet, { backgroundColor: colors.surface }]}>
           <View style={cpModal.header}>
-            <Text variant="h2" bold>Change Password</Text>
-            <TouchableOpacity onPress={handleClose} style={cpModal.closeBtn}>
-              <Ionicons name="close" size={22} color={COLORS.text} />
+            <Text variant="h2" bold color={colors.text}>Change Password</Text>
+            <TouchableOpacity onPress={handleClose} style={[cpModal.closeBtn, { backgroundColor: colors.surfaceAlt }]}>
+              <Ionicons name="close" size={22} color={colors.text} />
             </TouchableOpacity>
           </View>
 
-          <Text variant="small" bold style={cpModal.label}>New Password</Text>
-          <View style={cpModal.inputRow}>
-            <Ionicons name="lock-closed-outline" size={20} color={COLORS.secondaryText} />
+          <Text variant="small" bold color={colors.mutedText} style={cpModal.label}>New Password</Text>
+          <View style={[cpModal.inputRow, { backgroundColor: colors.surfaceAlt, borderColor: colors.hairline }]}>
+            <Ionicons name="lock-closed-outline" size={20} color={colors.mutedText} />
             <TextInput
-              style={cpModal.input}
+              style={[cpModal.input, { color: colors.text }]}
               placeholder="Minimum 6 characters"
-              placeholderTextColor="rgba(255, 255, 255, 0.4)"
+              placeholderTextColor={colors.mutedText}
               value={newPassword}
               onChangeText={setNewPassword}
               secureTextEntry={!showNew}
               autoFocus
             />
             <TouchableOpacity onPress={() => setShowNew(v => !v)}>
-              <Ionicons name={showNew ? 'eye-off-outline' : 'eye-outline'} size={20} color={COLORS.secondaryText} />
+              <Ionicons name={showNew ? 'eye-off-outline' : 'eye-outline'} size={20} color={colors.mutedText} />
             </TouchableOpacity>
           </View>
 
-          <Text variant="small" bold style={[cpModal.label, { marginTop: SPACING.md }]}>Confirm New Password</Text>
-          <View style={cpModal.inputRow}>
-            <Ionicons name="lock-closed-outline" size={20} color={COLORS.secondaryText} />
+          <Text variant="small" bold color={colors.mutedText} style={[cpModal.label, { marginTop: SPACING.md }]}>Confirm New Password</Text>
+          <View style={[cpModal.inputRow, { backgroundColor: colors.surfaceAlt, borderColor: colors.hairline }]}>
+            <Ionicons name="lock-closed-outline" size={20} color={colors.mutedText} />
             <TextInput
-              style={cpModal.input}
+              style={[cpModal.input, { color: colors.text }]}
               placeholder="Repeat new password"
-              placeholderTextColor="rgba(255, 255, 255, 0.4)"
+              placeholderTextColor={colors.mutedText}
               value={confirmPassword}
               onChangeText={setConfirmPassword}
               secureTextEntry={!showCurrent}
             />
             <TouchableOpacity onPress={() => setShowCurrent(v => !v)}>
-              <Ionicons name={showCurrent ? 'eye-off-outline' : 'eye-outline'} size={20} color={COLORS.secondaryText} />
+              <Ionicons name={showCurrent ? 'eye-off-outline' : 'eye-outline'} size={20} color={colors.mutedText} />
             </TouchableOpacity>
           </View>
 
@@ -112,7 +115,7 @@ function ChangePasswordModal({ visible, onClose, accentColor }: { visible: boole
             onPress={handleChange}
             loading={isLoading}
             size="lg"
-            style={{ width: '100%', marginTop: SPACING.xl, backgroundColor: accentColor }}
+            style={{ width: '100%', marginTop: SPACING.xl, backgroundColor: colors.accent }}
           />
         </View>
       </View>
@@ -123,7 +126,6 @@ function ChangePasswordModal({ visible, onClose, accentColor }: { visible: boole
 const cpModal = StyleSheet.create({
   overlay: { flex: 1, backgroundColor: 'rgba(0,0,0,0.5)', justifyContent: 'flex-end' },
   sheet: {
-    backgroundColor: COLORS.card, // Set to dark chocolate!
     borderTopLeftRadius: 24,
     borderTopRightRadius: 24,
     padding: SPACING.xl,
@@ -135,31 +137,74 @@ const cpModal = StyleSheet.create({
     alignItems: 'center',
     marginBottom: SPACING.xl,
   },
-  closeBtn: { padding: SPACING.xs, backgroundColor: COLORS.background, borderRadius: RADIUS.full },
+  closeBtn: { padding: SPACING.xs, borderRadius: RADIUS.full },
   label: { marginBottom: SPACING.xs },
   inputRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: COLORS.background,
     borderWidth: 1,
-    borderColor: COLORS.border,
     borderRadius: RADIUS.md,
     paddingHorizontal: SPACING.md,
     height: 52,
   },
-  input: { flex: 1, marginLeft: SPACING.sm, fontSize: 16, color: COLORS.text },
+  input: { flex: 1, marginLeft: SPACING.sm, fontSize: 16 },
 });
 
 export default function ProfileScreen() {
   const { user, signOut, role, switchRole } = useAuth();
   const router = useRouter();
   const { showToast } = useToast();
+  const { colors, isDark, setMode } = useTheme();
+
   const [notifications, setNotifications] = useState(true);
   const [showPhone, setShowPhone] = useState(false);
   const [showChangePassword, setShowChangePassword] = useState(false);
 
+  useEffect(() => {
+    AsyncStorage.getItem(NOTIFICATIONS_KEY).then(val => {
+      if (val !== null) setNotifications(val === 'true');
+    });
+    AsyncStorage.getItem(SHOW_PHONE_KEY).then(val => {
+      if (val !== null) setShowPhone(val === 'true');
+    });
+  }, []);
+
+  const handleToggleNotifications = async (val: boolean) => {
+    setNotifications(val);
+    await AsyncStorage.setItem(NOTIFICATIONS_KEY, String(val));
+    showToast(val ? 'Notifications enabled' : 'Notifications disabled', 'info');
+  };
+
+  const handleToggleShowPhone = async (val: boolean) => {
+    setShowPhone(val);
+    await AsyncStorage.setItem(SHOW_PHONE_KEY, String(val));
+    showToast(val ? 'Phone number will be visible to inquirers' : 'Phone number hidden', 'info');
+  };
+
   const isLandlord = role === 'landlord';
-  const accentColor = COLORS.brand; // Removed all blue accents! Replaced with orange.
+
+  if (!user) {
+    return (
+      <SafeAreaView style={[styles.container, { backgroundColor: colors.background }]}>
+        <View style={styles.header}>
+          <Text variant="h1" bold color={colors.text}>Profile</Text>
+        </View>
+        <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', padding: SPACING.xl, paddingBottom: 120 }}>
+          <Ionicons name="person-circle-outline" size={80} color={colors.hairline} />
+          <Text variant="h3" color={colors.text} style={{ marginTop: SPACING.md }}>Sign in Required</Text>
+          <Text variant="body" color={colors.mutedText} style={{ marginTop: SPACING.sm, textAlign: 'center', marginBottom: SPACING.lg }}>
+            You need an account to view and manage your profile.
+          </Text>
+          <Button
+            label="Sign In"
+            onPress={() => router.push('/(auth)/sign-in')}
+            size="lg"
+            style={{ width: '100%', backgroundColor: colors.accent }}
+          />
+        </View>
+      </SafeAreaView>
+    );
+  }
 
   const displayName = user?.user_metadata?.name || user?.email?.split('@')[0] || 'User';
   const initials = displayName.slice(0, 2).toUpperCase();
@@ -171,8 +216,8 @@ export default function ProfileScreen() {
     Alert.alert(
       'Logout',
       isLandlord
-        ? 'You will be logged out. To switch to a Tenant account, sign up with a different email.'
-        : 'You will be logged out. To switch to a Landlord account, sign up with a different email.',
+        ? 'You will be logged out of your Nest account.'
+        : 'You will be logged out of your Nest account.',
       [
         { text: 'Cancel', style: 'cancel' },
         {
@@ -206,63 +251,63 @@ export default function ProfileScreen() {
   };
 
   return (
-    <SafeAreaView style={styles.container}>
+    <SafeAreaView style={[styles.container, { backgroundColor: colors.background }]}>
       <View style={styles.header}>
-        <Text variant="h1" bold>Profile</Text>
-        <View style={[styles.roleTag, { backgroundColor: 'rgba(255, 111, 0, 0.15)', borderColor: 'rgba(255, 111, 0, 0.3)' }]}>
+        <Text variant="h1" bold color={colors.text}>Profile</Text>
+        <View style={[styles.roleTag, { backgroundColor: colors.accentLight, borderColor: colors.accentBorder }]}>
           <Ionicons
             name={isLandlord ? 'home' : 'search'}
             size={13}
-            color={accentColor}
+            color={colors.accent}
           />
-          <Text variant="small" bold style={{ color: accentColor, marginLeft: 4 }}>
+          <Text variant="small" bold style={{ color: colors.accent, marginLeft: 4 }}>
             {isLandlord ? 'Landlord' : 'Tenant'}
           </Text>
         </View>
       </View>
 
-      <ScrollView style={{ flex: 1 }} showsVerticalScrollIndicator={false}>
+      <ScrollView style={{ flex: 1 }} contentContainerStyle={{ paddingBottom: 100 }} showsVerticalScrollIndicator={false}>
         {/* Avatar + Name */}
         <View style={styles.avatarSection}>
-          <View style={[styles.avatarCircle, { backgroundColor: accentColor }]}>
+          <View style={[styles.avatarCircle, { backgroundColor: colors.accent }]}>
             <Text style={styles.initials}>{initials}</Text>
           </View>
-          <Text variant="h2" bold style={{ marginTop: SPACING.md }}>{displayName}</Text>
-          <View style={[styles.badge, { backgroundColor: 'rgba(255, 111, 0, 0.15)' }]}>
-            <Ionicons name={isLandlord ? 'home' : 'search'} size={12} color={accentColor} />
-            <Text variant="small" bold style={{ color: accentColor, marginLeft: 4 }}>
+          <Text variant="h2" bold color={colors.text} style={{ marginTop: SPACING.md }}>{displayName}</Text>
+          <View style={[styles.badge, { backgroundColor: colors.accentLight }]}>
+            <Ionicons name={isLandlord ? 'home' : 'search'} size={12} color={colors.accent} />
+            <Text variant="small" bold style={{ color: colors.accent, marginLeft: 4 }}>
               {isLandlord ? 'Property Landlord' : 'House Hunter'}
             </Text>
           </View>
-          <Text variant="small" color={COLORS.secondaryText} style={{ marginTop: SPACING.xs }}>
+          <Text variant="small" color={colors.mutedText} style={{ marginTop: SPACING.xs }}>
             Member since {memberSince}
           </Text>
         </View>
 
         {/* Account Info */}
         <View style={styles.section}>
-          <Text variant="h3" bold style={styles.sectionTitle}>Account</Text>
-          <View style={styles.infoCard}>
-            <InfoRow icon="mail-outline" label="Email" value={user?.email ?? '—'} />
-            <InfoRow icon="calendar-outline" label="Joined" value={memberSince} />
-            <InfoRow icon={isLandlord ? 'home-outline' : 'search-outline'} label="Role" value={isLandlord ? 'Landlord' : 'Tenant'} accent={accentColor} />
+          <Text variant="h3" bold style={[styles.sectionTitle, { color: colors.mutedText }]}>Account</Text>
+          <View style={[styles.infoCard, { backgroundColor: colors.surface, borderColor: colors.hairline }]}>
+            <InfoRow icon="mail-outline" label="Email" value={user?.email ?? '—'} colors={colors} />
+            <InfoRow icon="calendar-outline" label="Joined" value={memberSince} colors={colors} />
+            <InfoRow icon={isLandlord ? 'home-outline' : 'search-outline'} label="Role" value={isLandlord ? 'Landlord' : 'Tenant'} accent={colors.accent} colors={colors} />
           </View>
         </View>
 
         {/* Switch Role */}
         <View style={styles.section}>
-          <Text variant="h3" bold style={styles.sectionTitle}>Role</Text>
-          <View style={styles.infoCard}>
+          <Text variant="h3" bold style={[styles.sectionTitle, { color: colors.mutedText }]}>Role</Text>
+          <View style={[styles.infoCard, { backgroundColor: colors.surface, borderColor: colors.hairline }]}>
             <View style={{ padding: SPACING.md }}>
-              <Text variant="body" style={{ marginBottom: SPACING.sm }}>
-                You are currently signed in as <Text bold>{isLandlord ? 'Property Owner' : 'Tenant'}</Text>
+              <Text variant="body" color={colors.text} style={{ marginBottom: SPACING.sm }}>
+                You are currently signed in as <Text bold color={colors.text}>{isLandlord ? 'Property Owner' : 'Tenant'}</Text>
               </Text>
               <TouchableOpacity
                 style={{
                   flexDirection: 'row',
                   alignItems: 'center',
                   justifyContent: 'center',
-                  backgroundColor: accentColor,
+                  backgroundColor: colors.accent,
                   borderRadius: RADIUS.md,
                   paddingVertical: 14,
                   gap: 8,
@@ -300,28 +345,44 @@ export default function ProfileScreen() {
 
         {/* Preferences */}
         <View style={styles.section}>
-          <Text variant="h3" bold style={styles.sectionTitle}>Preferences</Text>
-          <View style={styles.infoCard}>
-            <View style={styles.toggleRow}>
+          <Text variant="h3" bold style={[styles.sectionTitle, { color: colors.mutedText }]}>Preferences</Text>
+          <View style={[styles.infoCard, { backgroundColor: colors.surface, borderColor: colors.hairline }]}>
+            {/* Dark Mode Toggle */}
+            <View style={[styles.toggleRow, { borderBottomColor: colors.hairline }]}>
               <View style={styles.toggleLeft}>
-                <Ionicons name="notifications-outline" size={20} color={COLORS.text} />
-                <Text variant="body" style={{ marginLeft: SPACING.sm }}>Notifications</Text>
+                <Ionicons name={isDark ? "moon-outline" : "sunny-outline"} size={20} color={colors.text} />
+                <Text variant="body" color={colors.text} style={{ marginLeft: SPACING.sm }}>Dark Mode</Text>
+              </View>
+              <Switch
+                value={isDark}
+                onValueChange={(val) => setMode(val ? 'dark' : 'light')}
+                trackColor={{ false: colors.hairline, true: colors.accent }}
+              />
+            </View>
+
+            {/* Notifications Toggle */}
+            <View style={[styles.toggleRow, { borderBottomColor: colors.hairline }]}>
+              <View style={styles.toggleLeft}>
+                <Ionicons name="notifications-outline" size={20} color={colors.text} />
+                <Text variant="body" color={colors.text} style={{ marginLeft: SPACING.sm }}>Notifications</Text>
               </View>
               <Switch
                 value={notifications}
-                onValueChange={setNotifications}
-                trackColor={{ false: COLORS.border, true: accentColor }}
+                onValueChange={handleToggleNotifications}
+                trackColor={{ false: colors.hairline, true: colors.accent }}
               />
             </View>
+
+            {/* Show Phone Toggle */}
             <View style={[styles.toggleRow, { borderBottomWidth: 0 }]}>
               <View style={styles.toggleLeft}>
-                <Ionicons name="call-outline" size={20} color={COLORS.text} />
-                <Text variant="body" style={{ marginLeft: SPACING.sm }}>Show Phone Number</Text>
+                <Ionicons name="call-outline" size={20} color={colors.text} />
+                <Text variant="body" color={colors.text} style={{ marginLeft: SPACING.sm }}>Show Phone Number</Text>
               </View>
               <Switch
                 value={showPhone}
-                onValueChange={setShowPhone}
-                trackColor={{ false: COLORS.border, true: accentColor }}
+                onValueChange={handleToggleShowPhone}
+                trackColor={{ false: colors.hairline, true: colors.accent }}
               />
             </View>
           </View>
@@ -329,36 +390,36 @@ export default function ProfileScreen() {
 
         {/* Security */}
         <View style={styles.section}>
-          <Text variant="h3" bold style={styles.sectionTitle}>Security</Text>
-          <View style={styles.infoCard}>
+          <Text variant="h3" bold style={[styles.sectionTitle, { color: colors.mutedText }]}>Security</Text>
+          <View style={[styles.infoCard, { backgroundColor: colors.surface, borderColor: colors.hairline }]}>
             <TouchableOpacity
               style={[infoStyles.row, { borderBottomWidth: 0 }]}
               onPress={() => setShowChangePassword(true)}
             >
-              <Ionicons name="key-outline" size={18} color={accentColor} style={{ width: 24 }} />
-              <Text variant="small" color={COLORS.secondaryText} style={{ width: 80 }}>Password</Text>
-              <Text variant="body" style={{ flex: 1, color: accentColor }}>Change Password</Text>
-              <Ionicons name="chevron-forward" size={16} color={COLORS.secondaryText} />
+              <Ionicons name="key-outline" size={18} color={colors.accent} style={{ width: 24 }} />
+              <Text variant="small" color={colors.mutedText} style={{ width: 80 }}>Password</Text>
+              <Text variant="body" style={{ flex: 1, color: colors.accent }}>Change Password</Text>
+              <Ionicons name="chevron-forward" size={16} color={colors.mutedText} />
             </TouchableOpacity>
           </View>
         </View>
 
         {/* Danger Zone */}
         <View style={styles.section}>
-          <Text variant="h3" bold style={styles.sectionTitle}>Danger Zone</Text>
-          <View style={styles.dangerCard}>
-            <TouchableOpacity style={styles.dangerRow} onPress={handleResetApp}>
-              <Ionicons name="refresh-outline" size={20} color="#C62828" />
-              <Text variant="body" style={{ color: '#C62828', marginLeft: SPACING.sm }}>Reset All App Data</Text>
+          <Text variant="h3" bold style={[styles.sectionTitle, { color: colors.mutedText }]}>Danger Zone</Text>
+          <View style={[styles.dangerCard, { backgroundColor: colors.errorLight, borderColor: colors.errorBorder }]}>
+            <TouchableOpacity style={[styles.dangerRow, { borderBottomColor: colors.errorBorder }]} onPress={handleResetApp}>
+              <Ionicons name="refresh-outline" size={20} color={colors.error} />
+              <Text variant="body" style={{ color: colors.error, marginLeft: SPACING.sm }}>Reset All App Data</Text>
             </TouchableOpacity>
             <TouchableOpacity style={[styles.dangerRow, { borderBottomWidth: 0 }]} onPress={handleLogout}>
-              <Ionicons name="log-out-outline" size={20} color="#C62828" />
-              <Text variant="body" bold style={{ color: '#C62828', marginLeft: SPACING.sm }}>Logout</Text>
+              <Ionicons name="log-out-outline" size={20} color={colors.error} />
+              <Text variant="body" bold style={{ color: colors.error, marginLeft: SPACING.sm }}>Logout</Text>
             </TouchableOpacity>
           </View>
         </View>
 
-        <Text variant="small" color={COLORS.secondaryText} style={styles.version}>
+        <Text variant="small" color={colors.mutedText} style={styles.version}>
           Nest v1.0.0
         </Text>
       </ScrollView>
@@ -366,17 +427,16 @@ export default function ProfileScreen() {
       <ChangePasswordModal
         visible={showChangePassword}
         onClose={() => setShowChangePassword(false)}
-        accentColor={accentColor}
       />
     </SafeAreaView>
   );
 }
 
-const InfoRow = ({ icon, label, value, accent }: { icon: any; label: string; value: string; accent?: string }) => (
-  <View style={infoStyles.row}>
-    <Ionicons name={icon} size={18} color={accent ?? COLORS.secondaryText} style={{ width: 24 }} />
-    <Text variant="small" color={COLORS.secondaryText} style={{ width: 80 }}>{label}</Text>
-    <Text variant="body" style={{ flex: 1, color: accent ?? COLORS.text }}>{value}</Text>
+const InfoRow = ({ icon, label, value, accent, colors }: { icon: any; label: string; value: string; accent?: string; colors: any }) => (
+  <View style={[infoStyles.row, { borderBottomColor: colors.hairline }]}>
+    <Ionicons name={icon} size={18} color={accent ?? colors.mutedText} style={{ width: 24 }} />
+    <Text variant="small" color={colors.mutedText} style={{ width: 80 }}>{label}</Text>
+    <Text variant="body" style={{ flex: 1, color: accent ?? colors.text }}>{value}</Text>
   </View>
 );
 
@@ -387,12 +447,11 @@ const infoStyles = StyleSheet.create({
     paddingVertical: SPACING.md,
     paddingHorizontal: SPACING.md,
     borderBottomWidth: 1,
-    borderBottomColor: COLORS.border,
   },
 });
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: COLORS.background },
+  container: { flex: 1 },
   header: {
     flexDirection: 'row',
     justifyContent: 'space-between',
@@ -438,26 +497,14 @@ const styles = StyleSheet.create({
   },
   sectionTitle: {
     marginBottom: SPACING.sm,
-    color: COLORS.secondaryText,
     fontSize: 13,
     textTransform: 'uppercase',
     letterSpacing: 0.5,
   },
   infoCard: {
-    backgroundColor: COLORS.card, // Set to dark chocolate!
     borderRadius: RADIUS.lg,
     borderWidth: 1,
-    borderColor: COLORS.border,
     overflow: 'hidden',
-  },
-  noticeBox: {
-    flexDirection: 'row',
-    alignItems: 'flex-start',
-    backgroundColor: COLORS.card, // Set to dark chocolate!
-    borderRadius: RADIUS.md,
-    padding: SPACING.md,
-    borderWidth: 1,
-    borderColor: COLORS.border,
   },
   toggleRow: {
     flexDirection: 'row',
@@ -465,17 +512,14 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     padding: SPACING.md,
     borderBottomWidth: 1,
-    borderBottomColor: COLORS.border,
   },
   toggleLeft: {
     flexDirection: 'row',
     alignItems: 'center',
   },
   dangerCard: {
-    backgroundColor: 'rgba(198, 40, 40, 0.1)', // Sleek dark translucent red danger card!
     borderRadius: RADIUS.lg,
     borderWidth: 1,
-    borderColor: 'rgba(198, 40, 40, 0.25)',
     overflow: 'hidden',
   },
   dangerRow: {
@@ -483,10 +527,10 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     padding: SPACING.md,
     borderBottomWidth: 1,
-    borderBottomColor: 'rgba(198, 40, 40, 0.25)',
   },
   version: {
     textAlign: 'center',
     paddingVertical: SPACING.xl,
   },
 });
+

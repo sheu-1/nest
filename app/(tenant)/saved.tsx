@@ -7,9 +7,10 @@ import {
   Dimensions,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { useFocusEffect } from '@react-navigation/native';
+import { useFocusEffect, useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
-import { COLORS, SPACING, RADIUS } from '../../src/constants/theme';
+import { SPACING, RADIUS } from '../../src/constants/theme';
+import { useTheme } from '../../src/hooks/useTheme';
 import { Listing } from '../../src/types';
 import { Text } from '../../src/components/ui/Typography';
 import { SavedListingCard } from '../../src/components/listing/SavedListingCard';
@@ -18,12 +19,16 @@ import { ChatModal } from '../../src/components/chat/ChatModal';
 import { storage } from '../../src/utils/storage';
 import { supabase } from '../../src/lib/supabase';
 import { useToast } from '../../src/context/ToastContext';
+import { useAuth } from '../../src/context/AuthContext';
 
 const { width } = Dimensions.get('window');
 const isTablet = width > 768;
 
 export default function TenantSavedScreen() {
+  const router = useRouter();
+  const { user } = useAuth();
   const { showToast } = useToast();
+  const { colors } = useTheme();
   const [savedListings, setSavedListings] = useState<Listing[]>([]);
   const [selected, setSelected] = useState<Listing | null>(null);
   const [chatListing, setChatListing] = useState<Listing | null>(null);
@@ -37,7 +42,7 @@ export default function TenantSavedScreen() {
 
       const { data, error } = await supabase
         .from('listings')
-        .select('*')
+        .select('*, profiles!landlord_id(verification_status)')
         .in('id', savedIds);
 
       if (error) throw error;
@@ -55,13 +60,13 @@ export default function TenantSavedScreen() {
         description: d.description ?? '',
         images: d.images ?? [],
         emoji: d.emoji ?? '🏠',
-        isVerified: false,
+        isVerified: d.profiles?.verification_status === 'verified',
         isSaved: true,
         amenities: d.amenities ?? [],
         landlord: {
           id: d.landlord_id,
           name: d.landlord_name ?? 'Owner',
-          avatar: `https://ui-avatars.com/api/?name=${encodeURIComponent(d.landlord_name ?? 'Owner')}&background=C8511B&color=fff`,
+          avatar: `https://ui-avatars.com/api/?name=${encodeURIComponent(d.landlord_name ?? 'Owner')}&background=1F7A5A&color=fff`,
           rating: 4.5,
         },
         postedAt: d.created_at,
@@ -83,7 +88,6 @@ export default function TenantSavedScreen() {
   const handleToggleSave = async (id: string) => {
     try {
       await storage.toggleSaveId(id);
-      // Remove from state list immediately
       setSavedListings(prev => prev.filter(item => item.id !== id));
       if (selected && selected.id === id) {
         setSelected(null);
@@ -94,13 +98,38 @@ export default function TenantSavedScreen() {
     }
   };
 
+  if (!user) {
+    return (
+      <SafeAreaView style={[styles.container, { backgroundColor: colors.background }]}>
+        <View style={styles.header}>
+          <View style={{ flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: SPACING.sm }}>
+            <Text variant="h1" bold color={colors.text} style={{ textAlign: 'center' }}>Saved ❤️</Text>
+          </View>
+        </View>
+        <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', padding: SPACING.xl, paddingBottom: 120 }}>
+          <Ionicons name="heart-outline" size={80} color={colors.hairline} />
+          <Text variant="h3" color={colors.text} style={{ marginTop: SPACING.md }}>Sign in Required</Text>
+          <Text variant="body" color={colors.mutedText} style={{ marginTop: SPACING.sm, textAlign: 'center', marginBottom: SPACING.lg }}>
+            You need an account to save properties and view them later.
+          </Text>
+          <TouchableOpacity 
+            style={{ backgroundColor: colors.accent, paddingHorizontal: SPACING.lg, paddingVertical: SPACING.sm, borderRadius: RADIUS.md, width: '100%', alignItems: 'center' }}
+            onPress={() => router.push('/(auth)/sign-in')}
+          >
+            <Text variant="body" bold color={colors.white}>Sign In</Text>
+          </TouchableOpacity>
+        </View>
+      </SafeAreaView>
+    );
+  }
+
   return (
-    <SafeAreaView style={styles.container}>
+    <SafeAreaView style={[styles.container, { backgroundColor: colors.background }]}>
       <View style={styles.header}>
         <View style={{ flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: SPACING.sm }}>
-          <Text variant="h1" bold style={{ textAlign: 'center' }}>Saved ❤️</Text>
-          <View style={styles.countBadge}>
-            <Text variant="small" bold color={COLORS.white}>{savedListings.length}</Text>
+          <Text variant="h1" bold color={colors.text} style={{ textAlign: 'center' }}>Saved ❤️</Text>
+          <View style={[styles.countBadge, { backgroundColor: colors.accent }]}>
+            <Text variant="small" bold color={colors.white}>{savedListings.length}</Text>
           </View>
         </View>
       </View>
@@ -121,9 +150,9 @@ export default function TenantSavedScreen() {
         )}
         ListEmptyComponent={
           <View style={styles.emptyState}>
-            <Ionicons name="heart-outline" size={64} color={COLORS.border} />
-            <Text variant="h3" style={{ marginTop: SPACING.md }}>No saved listings</Text>
-            <Text variant="body" color={COLORS.secondaryText} style={{ marginTop: SPACING.sm, textAlign: 'center' }}>
+            <Ionicons name="heart-outline" size={64} color={colors.hairline} />
+            <Text variant="h3" color={colors.text} style={{ marginTop: SPACING.md }}>No saved listings</Text>
+            <Text variant="body" color={colors.mutedText} style={{ marginTop: SPACING.sm, textAlign: 'center' }}>
               Browse properties and tap ❤️ to save them here.
             </Text>
           </View>
@@ -165,7 +194,7 @@ export default function TenantSavedScreen() {
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: COLORS.background },
+  container: { flex: 1 },
   header: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -174,13 +203,13 @@ const styles = StyleSheet.create({
     gap: SPACING.sm,
   },
   countBadge: {
-    backgroundColor: '#0066FF',
     borderRadius: RADIUS.full,
     width: 22,
     height: 22,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  list: { paddingHorizontal: SPACING.lg, paddingBottom: SPACING.xxl },
+  list: { paddingHorizontal: SPACING.lg, paddingBottom: SPACING.xxl + 40 },
   emptyState: { alignItems: 'center', paddingVertical: SPACING.xxl },
 });
+

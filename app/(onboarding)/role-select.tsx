@@ -3,426 +3,344 @@ import {
   View,
   StyleSheet,
   TouchableOpacity,
-  ScrollView,
-  Dimensions,
   ActivityIndicator,
   Alert,
-  Pressable,
+  Dimensions,
+  ScrollView,
+  StatusBar,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
-import { Text } from '../../src/components/ui/Typography';
-import { COLORS, RADIUS, SPACING } from '../../src/constants/theme';
 import { Ionicons } from '@expo/vector-icons';
+import { Text } from '../../src/components/ui/Typography';
 import { useAuth, UserRole } from '../../src/context/AuthContext';
+import { SPACING, RADIUS } from '../../src/constants/theme';
 import NestLogo from '../../src/components/ui/NestLogo';
 
-const { width: SCREEN_WIDTH } = Dimensions.get('window');
+const { width } = Dimensions.get('window');
 
 export default function RoleSelectScreen() {
   const router = useRouter();
-  const { setRole, completeOnboarding } = useAuth();
-  const [isLoading, setIsLoading] = useState(false);
+  const { setRole, completeOnboarding, user } = useAuth();
+  const [loadingRole, setLoadingRole] = useState<UserRole | null>(null);
 
-  const handleSelectRole = async (selectedRole: UserRole) => {
-    setIsLoading(true);
+  const handleSelectRole = async (role: UserRole) => {
+    setLoadingRole(role);
     try {
-      await setRole(selectedRole);
+      await setRole(role);
       await completeOnboarding();
-      
-      if (selectedRole === 'landlord') {
-        router.replace('/(landlord-tabs)/dashboard');
+
+      if (user) {
+        // If already logged in, redirect straight to their dashboard
+        router.replace(role === 'landlord' ? '/(landlord-tabs)/dashboard' : '/(tenant-tabs)/browse');
       } else {
-        router.replace('/(tenant-tabs)/browse');
+        // Direct new user to the corresponding tailored auth flow
+        if (role === 'landlord') {
+          router.push('/(auth)/landlord-sign-up');
+        } else {
+          router.push('/(auth)/sign-up');
+        }
       }
-    } catch (e) {
-      console.error(e);
-      Alert.alert('Error', 'Failed to save your preference.');
+    } catch {
+      Alert.alert('Error', 'Failed to save your preference. Please try again.');
     } finally {
-      setIsLoading(false);
+      setLoadingRole(null);
     }
   };
 
-  const isMobile = SCREEN_WIDTH < 600;
-
   return (
-    <View style={styles.container}>
-      {isMobile ? (
-        // MOBILE VERTICAL STACK
-        <ScrollView style={styles.mobileScrollView} contentContainerStyle={{ flexGrow: 1 }}>
-          <View style={styles.mobileTopHeader}>
-            <NestLogo width={160} textColor="#FFFFFF" />
-            <Text style={styles.mobileTagline}>Choose your profile type</Text>
-          </View>
+    <SafeAreaView style={styles.container}>
+      <StatusBar barStyle="dark-content" />
 
-          <View style={styles.mobileContentSection}>
-            {isLoading ? (
-              <View style={styles.loadingContainer}>
-                <ActivityIndicator size="large" color="#C8511B" />
-                <Text style={{ marginTop: 12, color: '#888888' }}>Saving role preference...</Text>
-              </View>
-            ) : (
-              <View style={styles.cardsStack}>
-                {/* CARD 1: TENANT */}
-                <View style={styles.card}>
-                  <View style={styles.iconWrapper}>
-                    <Text style={{ fontSize: 44 }}>🔍</Text>
-                  </View>
-                  <Text style={styles.cardTitle}>Tenant</Text>
-                  <Text style={styles.cardDesc}>
-                    Browse listings, save favorites, contact landlords
-                  </Text>
-                  <View style={styles.divider} />
-                  <View style={styles.features}>
-                    <View style={styles.featureRow}>
-                      <Text style={styles.check}>✓</Text>
-                      <Text style={styles.featureText}>Search & filter listings</Text>
-                    </View>
-                    <View style={styles.featureRow}>
-                      <Text style={styles.check}>✓</Text>
-                      <Text style={styles.featureText}>Save favorites</Text>
-                    </View>
-                    <View style={styles.featureRow}>
-                      <Text style={styles.check}>✓</Text>
-                      <Text style={styles.featureText}>Map discovery</Text>
-                    </View>
-                    <View style={styles.featureRow}>
-                      <Text style={styles.check}>✓</Text>
-                      <Text style={styles.featureText}>Direct messaging</Text>
-                    </View>
-                  </View>
+      {/* Header bar */}
+      <View style={styles.topBar}>
+        <TouchableOpacity
+          style={styles.backBtn}
+          onPress={() => router.back()}
+          hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
+        >
+          <Ionicons name="arrow-back" size={20} color="#16231E" />
+        </TouchableOpacity>
+        <NestLogo width={110} textColor="#0B6B4F" />
+        <View style={{ width: 36 }} />
+      </View>
 
-                  <Pressable
-                    onPress={() => handleSelectRole('tenant')}
-                    style={({ pressed }) => [
-                      styles.tenantBtn,
-                      pressed && { transform: [{ scale: 0.98 }] }
-                    ]}
-                  >
-                    <Text style={styles.btnText}>Get Started</Text>
-                  </Pressable>
-                </View>
-
-                {/* CARD 2: LANDLORD */}
-                <View style={styles.card}>
-                  <View style={styles.iconWrapper}>
-                    <Text style={{ fontSize: 44 }}>🏠</Text>
-                  </View>
-                  <Text style={styles.cardTitle}>Property Owner</Text>
-                  <Text style={styles.cardDesc}>
-                    Post listings, manage properties, connect with tenants
-                  </Text>
-                  <View style={styles.divider} />
-                  <View style={styles.features}>
-                    <View style={styles.featureRow}>
-                      <Text style={[styles.check, { color: '#C8511B' }]}>✓</Text>
-                      <Text style={styles.featureText}>Post with photos</Text>
-                    </View>
-                    <View style={styles.featureRow}>
-                      <Text style={[styles.check, { color: '#C8511B' }]}>✓</Text>
-                      <Text style={styles.featureText}>Manage listings</Text>
-                    </View>
-                    <View style={styles.featureRow}>
-                      <Text style={[styles.check, { color: '#C8511B' }]}>✓</Text>
-                      <Text style={styles.featureText}>View inquiries</Text>
-                    </View>
-                    <View style={styles.featureRow}>
-                      <Text style={[styles.check, { color: '#C8511B' }]}>✓</Text>
-                      <Text style={styles.featureText}>Analytics</Text>
-                    </View>
-                  </View>
-
-                  <Pressable
-                    onPress={() => handleSelectRole('landlord')}
-                    style={({ pressed }) => [
-                      styles.landlordBtn,
-                      pressed && { transform: [{ scale: 0.98 }] }
-                    ]}
-                  >
-                    <Text style={styles.btnText}>Get Started</Text>
-                  </Pressable>
-                </View>
-              </View>
-            )}
-          </View>
-        </ScrollView>
-      ) : (
-        // DESKTOP/TABLET SIDE-BY-SIDE SPLIT LAYOUT
-        <View style={styles.splitScreenContainer}>
-          {/* Left Orange Panel */}
-          <View style={styles.leftOrangePanel}>
-            <NestLogo width={220} textColor="#FFFFFF" />
-            <Text style={styles.leftTagline}>Choose your profile type</Text>
-          </View>
-
-          {/* Right White Cards Panel */}
-          <View style={styles.rightContentPanel}>
-            <ScrollView contentContainerStyle={styles.desktopScrollViewContent}>
-              <View style={styles.desktopHeader}>
-                <Text style={styles.desktopTitle}>How will you use Nest?</Text>
-                <Text style={styles.desktopSubtitle}>Select your primary profile role below</Text>
-              </View>
-
-              {isLoading ? (
-                <View style={styles.loadingContainer}>
-                  <ActivityIndicator size="large" color="#C8511B" />
-                  <Text style={{ marginTop: 12, color: '#888888' }}>Saving role preference...</Text>
-                </View>
-              ) : (
-                <View style={styles.cardsRow}>
-                  {/* CARD 1: TENANT */}
-                  <View style={styles.card}>
-                    <View style={styles.iconWrapper}>
-                      <Text style={{ fontSize: 48 }}>🔍</Text>
-                    </View>
-                    <Text style={styles.cardTitle}>Tenant</Text>
-                    <Text style={styles.cardDesc}>
-                      Browse listings, save favorites, contact landlords
-                    </Text>
-                    <View style={styles.divider} />
-                    <View style={styles.features}>
-                      <View style={styles.featureRow}>
-                        <Text style={styles.check}>✓</Text>
-                        <Text style={styles.featureText}>Search & filter listings</Text>
-                      </View>
-                      <View style={styles.featureRow}>
-                        <Text style={styles.check}>✓</Text>
-                        <Text style={styles.featureText}>Save favorites</Text>
-                      </View>
-                      <View style={styles.featureRow}>
-                        <Text style={styles.check}>✓</Text>
-                        <Text style={styles.featureText}>Map discovery</Text>
-                      </View>
-                      <View style={styles.featureRow}>
-                        <Text style={styles.check}>✓</Text>
-                        <Text style={styles.featureText}>Direct messaging</Text>
-                      </View>
-                    </View>
-
-                    <Pressable
-                      onPress={() => handleSelectRole('tenant')}
-                      style={({ pressed }) => [
-                        styles.tenantBtn,
-                        pressed && { transform: [{ scale: 0.98 }] }
-                      ]}
-                    >
-                      <Text style={styles.btnText}>Get Started</Text>
-                    </Pressable>
-                  </View>
-
-                  {/* CARD 2: LANDLORD */}
-                  <View style={styles.card}>
-                    <View style={styles.iconWrapper}>
-                      <Text style={{ fontSize: 48 }}>🏠</Text>
-                    </View>
-                    <Text style={styles.cardTitle}>Property Owner</Text>
-                    <Text style={styles.cardDesc}>
-                      Post listings, manage properties, connect with tenants
-                    </Text>
-                    <View style={styles.divider} />
-                    <View style={styles.features}>
-                      <View style={styles.featureRow}>
-                        <Text style={[styles.check, { color: '#C8511B' }]}>✓</Text>
-                        <Text style={styles.featureText}>Post with photos</Text>
-                      </View>
-                      <View style={styles.featureRow}>
-                        <Text style={[styles.check, { color: '#C8511B' }]}>✓</Text>
-                        <Text style={styles.featureText}>Manage listings</Text>
-                      </View>
-                      <View style={styles.featureRow}>
-                        <Text style={[styles.check, { color: '#C8511B' }]}>✓</Text>
-                        <Text style={styles.featureText}>View inquiries</Text>
-                      </View>
-                      <View style={styles.featureRow}>
-                        <Text style={[styles.check, { color: '#C8511B' }]}>✓</Text>
-                        <Text style={styles.featureText}>Analytics</Text>
-                      </View>
-                    </View>
-
-                    <Pressable
-                      onPress={() => handleSelectRole('landlord')}
-                      style={({ pressed }) => [
-                        styles.landlordBtn,
-                        pressed && { transform: [{ scale: 0.98 }] }
-                      ]}
-                    >
-                      <Text style={styles.btnText}>Get Started</Text>
-                    </Pressable>
-                  </View>
-                </View>
-              )}
-            </ScrollView>
-          </View>
+      <ScrollView
+        contentContainerStyle={styles.scrollContent}
+        showsVerticalScrollIndicator={false}
+      >
+        {/* Title & Introduction */}
+        <View style={styles.headerBlock}>
+          <Text style={styles.title}>How will you use househunt?</Text>
+          <Text style={styles.subtitle}>
+            Choose your primary goal to personalize your experience. You can switch anytime in settings.
+          </Text>
         </View>
-      )}
-    </View>
+
+        {/* ── CARD 1: TENANT / RENTER ─────────────────────────────── */}
+        <TouchableOpacity
+          style={styles.roleCard}
+          activeOpacity={0.9}
+          onPress={() => handleSelectRole('tenant')}
+          disabled={loadingRole !== null}
+        >
+          <View style={styles.cardHeader}>
+            <View style={styles.iconCircle}>
+              <Text style={styles.cardEmoji}>🔍</Text>
+            </View>
+            <View style={styles.pillBadge}>
+              <Text style={styles.pillBadgeText}>Looking to rent</Text>
+            </View>
+          </View>
+
+          <Text style={styles.cardTitle}>I'm Looking for a Home</Text>
+          <Text style={styles.cardDescription}>
+            Browse verified apartments and homes, save favorites, and message landlords directly in the app.
+          </Text>
+
+          <View style={styles.featureList}>
+            <View style={styles.featureItem}>
+              <Ionicons name="checkmark-circle" size={16} color="#0B6B4F" />
+              <Text style={styles.featureText}>Zero agent or finder fees</Text>
+            </View>
+            <View style={styles.featureItem}>
+              <Ionicons name="checkmark-circle" size={16} color="#0B6B4F" />
+              <Text style={styles.featureText}>In-app chat with landlords</Text>
+            </View>
+            <View style={styles.featureItem}>
+              <Ionicons name="checkmark-circle" size={16} color="#0B6B4F" />
+              <Text style={styles.featureText}>Verified property listings</Text>
+            </View>
+          </View>
+
+          <TouchableOpacity
+            style={styles.actionBtn}
+            onPress={() => handleSelectRole('tenant')}
+            disabled={loadingRole !== null}
+          >
+            {loadingRole === 'tenant' ? (
+              <ActivityIndicator color="#FBF7EF" size="small" />
+            ) : (
+              <>
+                <Text style={styles.actionBtnText}>Continue as Renter</Text>
+                <Ionicons name="arrow-forward" size={16} color="#FBF7EF" />
+              </>
+            )}
+          </TouchableOpacity>
+        </TouchableOpacity>
+
+        {/* ── CARD 2: LANDLORD / PROPERTY OWNER ─────────────────────── */}
+        <TouchableOpacity
+          style={styles.roleCard}
+          activeOpacity={0.9}
+          onPress={() => handleSelectRole('landlord')}
+          disabled={loadingRole !== null}
+        >
+          <View style={styles.cardHeader}>
+            <View style={styles.iconCircle}>
+              <Text style={styles.cardEmoji}>🏠</Text>
+            </View>
+            <View style={[styles.pillBadge, { backgroundColor: '#FEF3C7', borderColor: '#F59E0B' }]}>
+              <Text style={[styles.pillBadgeText, { color: '#B45309' }]}>Property Owner</Text>
+            </View>
+          </View>
+
+          <Text style={styles.cardTitle}>I'm Listing a Property</Text>
+          <Text style={styles.cardDescription}>
+            List rentals or under-development units, reach qualified tenants across Nairobi, and manage your property leads in one place.
+          </Text>
+
+          <View style={styles.featureList}>
+            <View style={styles.featureItem}>
+              <Ionicons name="checkmark-circle" size={16} color="#0B6B4F" />
+              <Text style={styles.featureText}>List in under 3 minutes</Text>
+            </View>
+            <View style={styles.featureItem}>
+              <Ionicons name="checkmark-circle" size={16} color="#0B6B4F" />
+              <Text style={styles.featureText}>Direct tenant inquiries</Text>
+            </View>
+            <View style={styles.featureItem}>
+              <Ionicons name="checkmark-circle" size={16} color="#0B6B4F" />
+              <Text style={styles.featureText}>Under-development & off-plan support</Text>
+            </View>
+          </View>
+
+          <TouchableOpacity
+            style={styles.actionBtn}
+            onPress={() => handleSelectRole('landlord')}
+            disabled={loadingRole !== null}
+          >
+            {loadingRole === 'landlord' ? (
+              <ActivityIndicator color="#FBF7EF" size="small" />
+            ) : (
+              <>
+                <Text style={styles.actionBtnText}>Continue as Landlord</Text>
+                <Ionicons name="arrow-forward" size={16} color="#FBF7EF" />
+              </>
+            )}
+          </TouchableOpacity>
+        </TouchableOpacity>
+
+        {/* Footer info & sign-in swap */}
+        <View style={styles.footerNote}>
+          <Text style={styles.footerNoteText}>
+            Already have an account?{' '}
+            <Text
+              style={styles.signInLink}
+              onPress={() => router.push('/(auth)/sign-in')}
+            >
+              Sign in
+            </Text>
+          </Text>
+        </View>
+      </ScrollView>
+    </SafeAreaView>
   );
 }
 
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#FFFFFF',
+    backgroundColor: '#FBF7EF', // Theme Cream
   },
-  // Responsive layout: Desktop Split view
-  splitScreenContainer: {
-    flex: 1,
+  topBar: {
+    height: 48,
     flexDirection: 'row',
-  },
-  leftOrangePanel: {
-    width: '40%',
-    backgroundColor: '#C8511B',
-    justifyContent: 'center',
     alignItems: 'center',
-    padding: 40,
+    justifyContent: 'space-between',
+    paddingHorizontal: 20,
+    borderBottomWidth: 1,
+    borderBottomColor: '#E6DFD0',
   },
-  leftTagline: {
-    color: '#FFFFFF',
-    fontSize: 16,
-    fontWeight: '300',
-    marginTop: 20,
-    opacity: 0.8,
-  },
-  rightContentPanel: {
-    flex: 1,
+  backBtn: {
+    width: 36,
+    height: 36,
+    borderRadius: 18,
     backgroundColor: '#FFFFFF',
-  },
-  desktopScrollViewContent: {
-    flexGrow: 1,
-    justifyContent: 'center',
-    padding: 60,
-  },
-  desktopHeader: {
-    marginBottom: 40,
+    borderWidth: 1,
+    borderColor: '#E6DFD0',
     alignItems: 'center',
+    justifyContent: 'center',
   },
-  desktopTitle: {
-    fontSize: 28,
-    fontWeight: 'bold',
-    color: '#1A1A1A',
+  scrollContent: {
+    paddingHorizontal: 20,
+    paddingTop: 24,
+    paddingBottom: 40,
   },
-  desktopSubtitle: {
+  headerBlock: {
+    marginBottom: 24,
+  },
+  title: {
+    fontSize: 26,
+    fontWeight: '600',
+    fontFamily: 'Poppins',
+    color: '#16231E',
+    letterSpacing: -0.4,
+    marginBottom: 6,
+  },
+  subtitle: {
     fontSize: 14,
-    color: '#888888',
-    marginTop: 6,
+    lineHeight: 20,
+    color: '#5B6B64',
   },
-  cardsRow: {
-    flexDirection: 'row',
-    justifyContent: 'center',
-    gap: 32,
-  },
-
-  // Responsive layout: Mobile stacked view
-  mobileScrollView: {
-    flex: 1,
+  roleCard: {
     backgroundColor: '#FFFFFF',
-  },
-  mobileTopHeader: {
-    height: 150,
-    backgroundColor: '#C8511B',
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-  mobileTagline: {
-    color: '#FFFFFF',
-    fontSize: 14,
-    marginTop: 10,
-    opacity: 0.8,
-  },
-  mobileContentSection: {
-    flex: 1,
-    backgroundColor: '#FFFFFF',
-    padding: 20,
-    borderTopLeftRadius: 20,
-    borderTopRightRadius: 20,
-    marginTop: -20,
-  },
-  cardsStack: {
-    gap: 24,
-  },
-
-  // Card styles
-  card: {
-    flex: 1,
-    maxWidth: 380,
-    backgroundColor: '#FAFAFA',
-    borderWidth: 1.5,
-    borderColor: '#E8E0D8',
     borderRadius: 16,
-    padding: 24,
-    alignItems: 'center',
-    shadowColor: '#1A1A1A',
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.05,
-    shadowRadius: 10,
+    padding: 20,
+    borderWidth: 1.5,
+    borderColor: '#E6DFD0',
+    marginBottom: 18,
+    shadowColor: '#16231E',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.04,
+    shadowRadius: 8,
     elevation: 2,
   },
-  iconWrapper: {
-    marginBottom: 16,
+  cardHeader: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginBottom: 14,
+  },
+  iconCircle: {
+    width: 48,
+    height: 48,
+    borderRadius: 24,
+    backgroundColor: '#DCE9E2',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  cardEmoji: {
+    fontSize: 22,
+  },
+  pillBadge: {
+    backgroundColor: '#DCE9E2',
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+    borderRadius: RADIUS.full,
+    borderWidth: 1,
+    borderColor: '#B2D4C6',
+  },
+  pillBadgeText: {
+    fontSize: 11,
+    fontWeight: '600',
+    color: '#0B6B4F',
+    textTransform: 'uppercase',
+    letterSpacing: 0.5,
   },
   cardTitle: {
     fontSize: 18,
-    fontWeight: 'bold',
-    color: '#1A1A1A',
+    fontWeight: '600',
+    fontFamily: 'Poppins',
+    color: '#16231E',
+    marginBottom: 6,
   },
-  cardDesc: {
-    fontSize: 12,
-    color: '#888888',
-    textAlign: 'center',
-    marginTop: SPACING.xs,
-    marginBottom: SPACING.md,
-    lineHeight: 16,
+  cardDescription: {
+    fontSize: 13,
+    lineHeight: 19,
+    color: '#5B6B64',
+    marginBottom: 14,
   },
-  divider: {
-    width: '100%',
-    height: 1,
-    backgroundColor: '#E8E0D8',
-    marginBottom: 16,
+  featureList: {
+    gap: 6,
+    marginBottom: 18,
+    paddingTop: 10,
+    borderTopWidth: 1,
+    borderTopColor: '#F1EEE6',
   },
-  features: {
-    width: '100%',
-    gap: 10,
-    marginBottom: 24,
-  },
-  featureRow: {
+  featureItem: {
     flexDirection: 'row',
     alignItems: 'center',
-  },
-  check: {
-    fontSize: 14,
-    fontWeight: 'bold',
-    color: '#0066FF', // Cobalt blue for Tenant card
-    marginRight: 10,
+    gap: 8,
   },
   featureText: {
-    fontSize: 12,
-    color: '#1A1A1A',
+    fontSize: 12.5,
+    color: '#16231E',
   },
-  tenantBtn: {
-    width: '100%',
-    backgroundColor: '#0066FF', // Cobalt blue button for Tenant
-    height: 48,
-    borderRadius: 10,
-    justifyContent: 'center',
+  actionBtn: {
+    height: 46,
+    borderRadius: 12,
+    backgroundColor: '#0B6B4F',
+    flexDirection: 'row',
     alignItems: 'center',
-  },
-  landlordBtn: {
-    width: '100%',
-    backgroundColor: '#C8511B', // Orange button for Landlord
-    height: 48,
-    borderRadius: 10,
     justifyContent: 'center',
-    alignItems: 'center',
+    gap: 8,
   },
-  btnText: {
-    color: '#FFFFFF',
-    fontWeight: 'bold',
+  actionBtnText: {
+    color: '#FBF7EF',
     fontSize: 14,
+    fontWeight: '600',
   },
-  loadingContainer: {
-    flex: 1,
-    justifyContent: 'center',
+  footerNote: {
+    marginTop: 8,
     alignItems: 'center',
-    paddingVertical: 80,
+  },
+  footerNoteText: {
+    fontSize: 13,
+    color: '#5B6B64',
+  },
+  signInLink: {
+    color: '#0B6B4F',
+    fontWeight: '600',
   },
 });

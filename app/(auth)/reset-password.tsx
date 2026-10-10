@@ -260,7 +260,7 @@ const styles = StyleSheet.create({
   },
   rightContentPanel: {
     flex: 1,
-    backgroundColor: '#FFFFFF',
+    backgroundColor: '#FBF7EF',
   },
   desktopScrollViewContent: {
     flexGrow: 1,
@@ -275,11 +275,11 @@ const styles = StyleSheet.create({
   // Stacked Layout (Mobile)
   mobileScrollView: {
     flex: 1,
-    backgroundColor: '#FFFFFF',
+    backgroundColor: '#FBF7EF',
   },
   mobileTopHeader: {
     height: 160,
-    backgroundColor: '#0a0501',
+    backgroundColor: '#0B6B4F',
     justifyContent: 'center',
     alignItems: 'center',
     position: 'relative',
@@ -292,7 +292,7 @@ const styles = StyleSheet.create({
   },
   mobileFormSection: {
     flex: 1,
-    backgroundColor: '#FFFFFF',
+    backgroundColor: '#FBF7EF',
     paddingHorizontal: 24,
     paddingVertical: 32,
     borderTopLeftRadius: 24,
@@ -305,21 +305,22 @@ const styles = StyleSheet.create({
     marginBottom: 28,
   },
   heading: {
-    fontSize: 28,
-    fontWeight: 'bold',
-    color: '#1A1A1A',
+    fontSize: 26,
+    fontWeight: '600',
+    fontFamily: 'Poppins',
+    color: '#16231E',
   },
   subheading: {
     fontSize: 14,
-    color: '#888888',
+    color: '#5B6B64',
     marginTop: 6,
   },
 
   // Input styles
   label: {
     fontSize: 12,
-    fontWeight: 'bold',
-    color: '#0a0501',
+    fontWeight: '600',
+    color: '#16231E',
     marginBottom: 8,
     textTransform: 'uppercase',
     letterSpacing: 0.5,
@@ -328,21 +329,21 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     borderWidth: 1.5,
-    borderColor: '#E8E0D8',
-    borderRadius: 10,
+    borderColor: '#E6DFD0',
+    borderRadius: 12,
     paddingHorizontal: 14,
-    height: 52,
+    height: 50,
     marginBottom: 20,
-    backgroundColor: '#FAFAFA',
+    backgroundColor: '#FFFFFF',
   },
   inputWrapperFocused: {
-    borderColor: '#0a0501',
+    borderColor: '#0B6B4F',
     backgroundColor: '#FFFFFF',
   },
   input: {
     flex: 1,
     fontSize: 14,
-    color: '#1A1A1A',
+    color: '#16231E',
     marginLeft: 10,
   },
   eyeIcon: {
@@ -363,7 +364,7 @@ const styles = StyleSheet.create({
   },
   strengthBar: {
     flex: 1,
-    backgroundColor: '#E8E0D8',
+    backgroundColor: '#E6DFD0',
     borderRadius: 2,
   },
   strengthTextRow: {
@@ -374,30 +375,30 @@ const styles = StyleSheet.create({
   },
   strengthLabel: {
     fontSize: 11,
-    fontWeight: 'bold',
+    fontWeight: '600',
   },
   strengthFeedback: {
     fontSize: 11,
-    color: '#888888',
+    color: '#5B6B64',
   },
 
   // Button styles
   submitBtn: {
-    backgroundColor: '#0a0501',
-    height: 52,
-    borderRadius: 10,
+    backgroundColor: '#0B6B4F',
+    height: 50,
+    borderRadius: 12,
     justifyContent: 'center',
     alignItems: 'center',
     marginTop: 10,
-    shadowColor: '#0a0501',
+    shadowColor: '#0B6B4F',
     shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.2,
+    shadowOpacity: 0.15,
     shadowRadius: 8,
     elevation: 3,
   },
   submitBtnText: {
-    color: '#FFFFFF',
-    fontWeight: 'bold',
+    color: '#FBF7EF',
+    fontWeight: '600',
     fontSize: 15,
   },
 });

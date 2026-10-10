@@ -37,7 +37,18 @@ module.exports = {
       "expo-font",
       "expo-router",
       "expo-secure-store",
-      "expo-video"
+      "expo-video",
+      "expo-status-bar",
+      "expo-web-browser",
+      "expo-image",
+      [
+        "expo-notifications",
+        {
+          "icon": "./assets/icon.png",
+          "color": "#0B6B4F",
+          "sounds": []
+        }
+      ]
     ],
     "extra": {
       "router": {},

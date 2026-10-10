@@ -1,17 +1,18 @@
 import React from 'react';
-import { 
-  TouchableOpacity, 
-  TouchableOpacityProps, 
-  StyleSheet, 
+import {
+  TouchableOpacity,
+  TouchableOpacityProps,
+  StyleSheet,
   ActivityIndicator,
   View,
 } from 'react-native';
-import { COLORS, RADIUS, SPACING } from '../../constants/theme';
+import { useTheme } from '../../hooks/useTheme';
+import { RADIUS, SPACING } from '../../constants/theme';
 import { Text } from './Typography';
 
 interface Props extends TouchableOpacityProps {
   label: string;
-  variant?: 'primary' | 'secondary' | 'outline' | 'ghost';
+  variant?: 'primary' | 'secondary' | 'ghost';
   size?: 'sm' | 'md' | 'lg';
   loading?: boolean;
   icon?: React.ReactNode;
@@ -27,55 +28,62 @@ export const Button: React.FC<Props> = ({
   disabled,
   ...props
 }) => {
-  const getVariantStyles = () => {
+  const { colors } = useTheme();
+
+  const bgColor = () => {
+    if (disabled) return colors.hairline;
     switch (variant) {
-      case 'secondary':
-        return styles.secondary;
-      case 'outline':
-        return styles.outline;
-      case 'ghost':
-        return styles.ghost;
-      default:
-        return styles.primary;
+      case 'secondary': return colors.surfaceAlt;
+      case 'ghost':     return 'transparent';
+      default:          return colors.accent;
     }
   };
 
-  const getLabelColor = () => {
-    if (disabled) return COLORS.secondaryText;
+  const borderColor = () => {
     switch (variant) {
-      case 'outline':
-      case 'ghost':
-        return COLORS.brand;
-      case 'secondary':
-        return COLORS.text;
-      default:
-        return COLORS.white;
+      case 'ghost': return colors.accent;
+      default:      return 'transparent';
     }
   };
+
+  const labelColor = () => {
+    if (disabled) return colors.mutedText;
+    switch (variant) {
+      case 'secondary': return colors.text;
+      case 'ghost':     return colors.accent;
+      default:          return colors.white;
+    }
+  };
+
+  const heights: Record<string, number> = { sm: 36, md: 48, lg: 56 };
+  const pxs: Record<string, number>     = { sm: SPACING.md, md: SPACING.lg, lg: SPACING.xl };
 
   return (
     <TouchableOpacity
-      activeOpacity={0.7}
+      activeOpacity={0.75}
       disabled={disabled || loading}
       style={[
         styles.base,
-        styles[size],
-        getVariantStyles(),
-        disabled && styles.disabled,
+        {
+          backgroundColor: bgColor(),
+          borderColor: borderColor(),
+          borderWidth: variant === 'ghost' ? 1 : 0,
+          height: heights[size],
+          paddingHorizontal: pxs[size],
+        },
         style,
       ]}
       {...props}
     >
-
       {loading ? (
-        <ActivityIndicator color={getLabelColor()} />
+        <ActivityIndicator color={labelColor()} />
       ) : (
         <View style={styles.content}>
-          {icon && <View style={styles.iconContainer}>{icon}</View>}
+          {icon && <View style={styles.iconGap}>{icon}</View>}
           <Text
             variant={size === 'sm' ? 'small' : 'body'}
             bold
-            color={getLabelColor()}
+            color={labelColor()}
           >
             {label}
           </Text>
@@ -90,46 +98,12 @@ const styles = StyleSheet.create({
     borderRadius: RADIUS.md,
     alignItems: 'center',
     justifyContent: 'center',
-    flexDirection: 'row',
   },
   content: {
     flexDirection: 'row',
     alignItems: 'center',
   },
-  iconContainer: {
+  iconGap: {
     marginRight: SPACING.sm,
-  },
-  primary: {
-    backgroundColor: COLORS.brand,
-  },
-  secondary: {
-    backgroundColor: COLORS.accent,
-  },
-  outline: {
-    backgroundColor: 'transparent',
-    borderWidth: 1,
-    borderColor: COLORS.brand,
-  },
-  ghost: {
-    backgroundColor: 'transparent',
-  },
-  sm: {
-    paddingVertical: SPACING.xs,
-    paddingHorizontal: SPACING.md,
-    height: 36,
-  },
-  md: {
-    paddingVertical: SPACING.sm,
-    paddingHorizontal: SPACING.lg,
-    height: 48,
-  },
-  lg: {
-    paddingVertical: SPACING.md,
-    paddingHorizontal: SPACING.xl,
-    height: 56,
-  },
-  disabled: {
-    backgroundColor: COLORS.border,
-    borderColor: COLORS.border,
   },
 });

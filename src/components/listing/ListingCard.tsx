@@ -5,7 +5,6 @@ import {
   Image, 
   TouchableOpacity, 
   Animated,
-  Platform,
   Dimensions,
   Linking,
   Share,
@@ -14,8 +13,13 @@ import {
 import MapView, { Marker, PROVIDER_GOOGLE } from 'react-native-maps';
 import { Ionicons } from '@expo/vector-icons';
 import { Listing } from '../../types';
-import { COLORS, RADIUS, SPACING } from '../../constants/theme';
+import { RADIUS, SPACING } from '../../constants/theme';
+import { useTheme } from '../../hooks/useTheme';
 import { Text } from '../ui/Typography';
+import { useAuth } from '../../context/AuthContext';
+import { useRouter } from 'expo-router';
+import { VerifiedCheckmark } from '../ui/VerificationBadge';
+import { getOrCreateConversation } from '../../hooks/useMessages';
 
 const { width } = Dimensions.get('window');
 
@@ -66,9 +70,18 @@ interface Props {
 }
 
 export const ListingCard: React.FC<Props> = ({ listing, onPress, onToggleSave, onLongPress }) => {
+  const { colors } = useTheme();
+  const { user } = useAuth();
+  const router = useRouter();
   const [showMap, setShowMap] = useState(false);
+  const [activeImageIndex, setActiveImageIndex] = useState(0);
   const scaleAnim = useRef(new Animated.Value(1)).current;
   const pulseAnim = useRef(new Animated.Value(1)).current;
+  const handleImageScroll = (event: any) => {
+    const offsetX = event.nativeEvent.contentOffset.x;
+    const index = Math.round(offsetX / width);
+    setActiveImageIndex(index);
+  };
 
   useEffect(() => {
     if (listing.status === 'Available' || !listing.status) {
@@ -100,6 +113,7 @@ export const ListingCard: React.FC<Props> = ({ listing, onPress, onToggleSave, o
   };
 
   const handleOpenMaps = () => {
+    if (!user) { router.push('/(auth)/sign-in'); return; }
     const location = listing.location;
     let destination = '';
     const coordRegex = /^-?\d+\.\d+,\s*-?\d+\.\d+$/;
@@ -112,36 +126,31 @@ export const ListingCard: React.FC<Props> = ({ listing, onPress, onToggleSave, o
     Linking.openURL(url).catch(() => {});
   };
 
-  const handleWhatsAppPress = () => {
-    let rawPhone = listing.phone || (listing.landlord as any)?.phone || '0700000000';
-    let cleanPhone = rawPhone.replace(/\D/g, '');
-    if (cleanPhone.startsWith('0')) {
-      cleanPhone = '254' + cleanPhone.substring(1);
-    } else if (cleanPhone.length === 9) {
-      cleanPhone = '254' + cleanPhone;
-    } else if (!cleanPhone.startsWith('254')) {
-      cleanPhone = '254' + cleanPhone;
-    }
-    if (cleanPhone === '254') cleanPhone = '254700000000';
-
-    const message = `Hello, I'm interested in your property "${listing.title}" listed on Nest!`;
-    const url = `whatsapp://send?phone=${cleanPhone}&text=${encodeURIComponent(message)}`;
-    
-    Linking.canOpenURL(url).then(supported => {
-      if (supported) {
-        Linking.openURL(url);
-      } else {
-        Linking.openURL(`https://wa.me/${cleanPhone.replace('+', '')}?text=${encodeURIComponent(message)}`);
-      }
+  const handleMessagePress = async () => {
+    if (!user) { router.push('/(auth)/sign-in'); return; }
+    const landlordId = listing.landlord?.id || listing.landlordId;
+    if (!landlordId || landlordId === user.id) return;
+    const conversationId = await getOrCreateConversation({
+      listingId: listing.id,
+      tenantId: user.id,
+      landlordId,
+      listingTitle: listing.title,
+      listingImage: listing.images?.[0] || null,
     });
+    if (conversationId) {
+      router.push(`/chat/${conversationId}?name=${encodeURIComponent((listing.landlord as any)?.name || 'Landlord')}&listing=${encodeURIComponent(listing.title)}`);
+    }
   };
-
 
   const handleShare = async () => {
     try {
-      const link = require('expo-linking').createURL(`listing/${listing.id}`);
+      const shareUrl = `https://nesthouse.app/listing/${listing.id}`;
+      const priceLabel = listing.listing_purpose === 'sale'
+        ? `KSh ${listing.price.toLocaleString()}`
+        : `KSh ${listing.price.toLocaleString()}/mo`;
       await Share.share({
-        message: `Check out this property on Nest: ${listing.title} - ${listing.price.toLocaleString()} Ksh/mo\nLocation: ${formatFriendlyLocation(listing.location)}\n\nLink: ${link}`,
+        message: `Check out this property on Nest: ${listing.title} - ${priceLabel}\nLocation: ${formatFriendlyLocation(listing.location)}\n\n${shareUrl}`,
+        url: shareUrl,
       });
     } catch (error) {
       console.error('Error sharing', error);
@@ -157,38 +166,40 @@ export const ListingCard: React.FC<Props> = ({ listing, onPress, onToggleSave, o
     <Animated.View 
       style={[
         styles.container,
-        { transform: [{ scale: scaleAnim }] }
+        {
+          backgroundColor: colors.surface,
+          borderBottomColor: colors.hairline,
+          transform: [{ scale: scaleAnim }],
+        }
       ]}
     >
       {/* 1. Instagram Post Header */}
-      <View style={styles.postHeader}>
+      <View style={[styles.postHeader, { backgroundColor: colors.surface }]}>
         <View style={styles.headerLeft}>
-          <Image source={{ uri: listing.landlord.avatar }} style={styles.avatar} />
+          <Image source={{ uri: listing.landlord.avatar }} style={[styles.avatar, { borderColor: colors.accent }]} />
           <View>
             <View style={{ flexDirection: 'row', alignItems: 'center' }}>
-              <Text variant="body" bold style={styles.landlordName}>
+              <Text variant="body" bold style={{ color: colors.text, fontSize: 14 }}>
                 {listing.landlord.name}
               </Text>
               {listing.isVerified && (
-                <Ionicons name="checkmark-circle" size={14} color={COLORS.brand} style={{ marginLeft: 4 }} />
+                <VerifiedCheckmark size={15} />
               )}
             </View>
-            <TouchableOpacity onPress={() => setShowMap(!showMap)}>
-              <Text variant="small" style={styles.locationGeotag}>
+            <TouchableOpacity onPress={() => {
+              if (!user) { router.push('/(auth)/sign-in'); return; }
+              setShowMap(!showMap);
+            }}>
+              <Text variant="small" style={{ color: colors.accent, marginTop: 1, fontSize: 12 }}>
                 📍 {formatFriendlyLocation(listing.location)}
               </Text>
             </TouchableOpacity>
           </View>
         </View>
-        <View style={styles.headerRight}>
-          <View style={styles.emojiBadge}>
-            <Text style={{ fontSize: 18 }}>{listing.emoji}</Text>
-          </View>
-        </View>
       </View>
 
       {/* 2. Edge-to-Edge Media Post Container */}
-      <View style={styles.imageContainer}>
+      <View style={[styles.imageContainer, { backgroundColor: colors.hairline }]}>
         {showMap ? (
           <MapView
             provider={PROVIDER_GOOGLE}
@@ -201,7 +212,7 @@ export const ListingCard: React.FC<Props> = ({ listing, onPress, onToggleSave, o
             scrollEnabled={false}
             zoomEnabled={false}
           >
-            <Marker coordinate={mockCoords} pinColor={COLORS.brand} />
+            <Marker coordinate={mockCoords} pinColor={colors.accent} />
           </MapView>
         ) : (
           <FlatList
@@ -210,6 +221,8 @@ export const ListingCard: React.FC<Props> = ({ listing, onPress, onToggleSave, o
             pagingEnabled
             showsHorizontalScrollIndicator={false}
             keyExtractor={(item, index) => index.toString()}
+            onScroll={handleImageScroll}
+            scrollEventThrottle={16}
             renderItem={({ item }) => (
               <TouchableOpacity
                 activeOpacity={0.9}
@@ -229,7 +242,7 @@ export const ListingCard: React.FC<Props> = ({ listing, onPress, onToggleSave, o
         {listing.images && listing.images.length > 1 && !showMap && (
           <View style={styles.multiMediaIcon}>
             <Ionicons name="images" size={14} color="#FFFFFF" />
-            <Text variant="caption" bold style={{color: '#fff', marginLeft: 4}}>1/{listing.images.length}</Text>
+            <Text variant="caption" bold style={{color: '#fff', marginLeft: 4}}>{activeImageIndex + 1}/{listing.images.length}</Text>
           </View>
         )}
       </View>
@@ -244,14 +257,14 @@ export const ListingCard: React.FC<Props> = ({ listing, onPress, onToggleSave, o
             <Ionicons 
               name={listing.isSaved ? "heart" : "heart-outline"} 
               size={26} 
-              color={listing.isSaved ? "#FF3040" : COLORS.text} 
+              color={listing.isSaved ? colors.saved : colors.text} 
             />
           </TouchableOpacity>
-          <TouchableOpacity 
+          <TouchableOpacity
             style={styles.actionIcon}
-            onPress={handleWhatsAppPress}
+            onPress={handleMessagePress}
           >
-            <Ionicons name="logo-whatsapp" size={26} color="#25D366" />
+            <Ionicons name="chatbubble-ellipses" size={24} color={colors.brand} />
           </TouchableOpacity>
           <TouchableOpacity 
             style={styles.actionIcon}
@@ -260,23 +273,37 @@ export const ListingCard: React.FC<Props> = ({ listing, onPress, onToggleSave, o
             <Ionicons 
               name="map-outline" 
               size={26} 
-              color={COLORS.text} 
+              color={colors.text} 
             />
           </TouchableOpacity>
           <TouchableOpacity 
             style={styles.actionIcon}
             onPress={handleShare}
           >
-            <Ionicons name="share-outline" size={26} color={COLORS.text} />
+            <Ionicons name="share-outline" size={26} color={colors.text} />
           </TouchableOpacity>
         </View>
-        <Animated.View style={{ justifyContent: 'center', alignItems: 'center', transform: [{ scale: pulseAnim }] }}>
+        <Animated.View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, transform: [{ scale: pulseAnim }] }}>
+          {listing.listing_purpose === 'offplan' && (
+            <Text 
+              variant="small" 
+              bold 
+              style={[
+                styles.statusBadge, 
+                { backgroundColor: '#FEF3C7', color: '#B45309', borderWidth: 1, borderColor: '#F59E0B' }
+              ]}
+            >
+              🏗️ Under Development
+            </Text>
+          )}
           <Text 
             variant="small" 
             bold 
             style={[
               styles.statusBadge, 
-              listing.status === 'Available' ? styles.statusAvailable : styles.statusTaken
+              listing.status === 'Available' || !listing.status
+                ? { backgroundColor: colors.successLight, color: colors.success }
+                : { backgroundColor: colors.errorLight, color: colors.error }
             ]}
           >
             {listing.status || 'Available'}
@@ -286,16 +313,18 @@ export const ListingCard: React.FC<Props> = ({ listing, onPress, onToggleSave, o
 
       {/* 4. Instagram Caption & Insights */}
       <View style={styles.captionSection}>
-        {/* Price display styled as Likes count */}
-        <Text variant="body" bold style={{ color: COLORS.text, fontSize: 15 }}>
-          KSh {listing.price.toLocaleString()} / month
+        {/* Price display */}
+        <Text variant="body" bold style={{ color: colors.text, fontSize: 15 }}>
+          {listing.listing_purpose === 'offplan'
+            ? `From KSh ${listing.price.toLocaleString()}`
+            : `KSh ${listing.price.toLocaleString()}${listing.listing_purpose === 'sale' ? '' : ' / month'}`}
         </Text>
 
-        {/* Title and description formatted as user name and caption text */}
+        {/* Title and description */}
         <View style={{ marginTop: SPACING.xs }}>
-          <Text variant="body" style={{ lineHeight: 20, fontSize: 14 }}>
-            <Text bold style={{ color: COLORS.text }}>{listing.title} </Text>
-            <Text style={{ color: COLORS.secondaryText }}>
+          <Text variant="body" style={{ lineHeight: 20, fontSize: 14, color: colors.text }}>
+            <Text bold style={{ color: colors.text }}>{listing.title} </Text>
+            <Text style={{ color: colors.mutedText }}>
               {listing.description.length > 120 
                 ? `${listing.description.substring(0, 120)}...` 
                 : listing.description || "Beautiful property located in the heart of Nairobi."}
@@ -303,15 +332,15 @@ export const ListingCard: React.FC<Props> = ({ listing, onPress, onToggleSave, o
           </Text>
         </View>
 
-        {/* Beds/Baths specs display styled as Comments meta tag */}
+        {/* Beds/Baths specs display */}
         <TouchableOpacity onPress={() => onPress(listing)} style={{ marginTop: 6 }}>
-          <Text variant="small" style={styles.specsComment}>
+          <Text variant="small" style={{ color: colors.mutedText, fontSize: 13, fontWeight: '500' }}>
             View specs details: {listing.beds} beds • {listing.baths} baths • {listing.sqft} sqft
           </Text>
         </TouchableOpacity>
 
         {/* Posted time */}
-        <Text variant="small" style={styles.postTime}>
+        <Text variant="small" style={{ color: colors.mutedText, fontSize: 10, textTransform: 'uppercase', marginTop: 6, letterSpacing: 0.3 }}>
           {listing.postedAt || "2 days ago"}
         </Text>
       </View>
@@ -321,11 +350,9 @@ export const ListingCard: React.FC<Props> = ({ listing, onPress, onToggleSave, o
 
 const styles = StyleSheet.create({
   container: {
-    backgroundColor: COLORS.card,
     borderRadius: 0,
     marginBottom: 0,
     borderBottomWidth: 1,
-    borderBottomColor: COLORS.border,
     width: '100%',
   },
   postHeader: {
@@ -334,7 +361,6 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     paddingHorizontal: SPACING.md,
     paddingVertical: SPACING.sm,
-    backgroundColor: COLORS.card,
   },
   headerLeft: {
     flexDirection: 'row',
@@ -346,34 +372,10 @@ const styles = StyleSheet.create({
     borderRadius: 19,
     marginRight: SPACING.sm,
     borderWidth: 1,
-    borderColor: '#FF6F00',
-  },
-  landlordName: {
-    fontSize: 14,
-    fontWeight: '700',
-    color: COLORS.text,
-  },
-  locationGeotag: {
-    fontSize: 12,
-    color: COLORS.brand,
-    marginTop: 1,
-  },
-  headerRight: {
-    flexDirection: 'row',
-    alignItems: 'center',
-  },
-  emojiBadge: {
-    width: 32,
-    height: 32,
-    borderRadius: 16,
-    backgroundColor: 'rgba(255, 111, 0, 0.15)',
-    alignItems: 'center',
-    justifyContent: 'center',
   },
   imageContainer: {
     width: '100%',
     height: width * 1.15, // Taller portrait ratio
-    backgroundColor: COLORS.border,
   },
   image: {
     width: '100%',
@@ -402,30 +404,10 @@ const styles = StyleSheet.create({
     fontSize: 12,
     overflow: 'hidden',
   },
-  statusAvailable: {
-    backgroundColor: '#E8F5E9',
-    color: '#2E7D32',
-  },
-  statusTaken: {
-    backgroundColor: '#FFEBEE',
-    color: '#C62828',
-  },
   captionSection: {
     paddingHorizontal: SPACING.md,
     paddingBottom: SPACING.lg,
     paddingTop: 4,
-  },
-  specsComment: {
-    fontSize: 13,
-    color: COLORS.secondaryText,
-    fontWeight: '500',
-  },
-  postTime: {
-    fontSize: 10,
-    color: COLORS.secondaryText,
-    textTransform: 'uppercase',
-    marginTop: 6,
-    letterSpacing: 0.3,
   },
   multiMediaIcon: {
     position: 'absolute',
@@ -439,3 +421,4 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
 });
+

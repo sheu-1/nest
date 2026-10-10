@@ -22,6 +22,7 @@ import { Ionicons } from '@expo/vector-icons';
 import * as ImagePicker from 'expo-image-picker';
 import * as Location from 'expo-location';
 import { COLORS, RADIUS, SPACING } from '../../constants/theme';
+import { useTheme } from '../../hooks/useTheme';
 import { Text } from '../ui/Typography';
 import { Button } from '../ui/Button';
 import { useVideoPlayer, VideoView } from 'expo-video';
@@ -47,7 +48,6 @@ const VideoItem = ({ uri, style }: { uri: string; style: any }) => {
     <VideoView
       style={style}
       player={player}
-      allowsFullscreen
       nativeControls
       contentFit="cover"
     />
@@ -61,7 +61,9 @@ interface Props {
 }
 
 export const PostListingForm: React.FC<Props> = ({ onClose, onSubmit, initialData }) => {
+  const { colors } = useTheme();
   const [step, setStep] = useState(1);
+
   const [formData, setFormData] = useState({
     title: '',
     location: '',
@@ -69,16 +71,34 @@ export const PostListingForm: React.FC<Props> = ({ onClose, onSubmit, initialDat
     type: 'Apartment',
     beds: '',
     baths: '',
-    phone: '',
-    description: '',
+    phone: '+254',
+    description: 'A stunning and spacious property featuring modern architecture, excellent natural lighting, and premium finishes. It includes a large living area, well-equipped kitchen, and secure parking. Located in a friendly neighborhood with easy access to amenities, it is perfect for comfortable living.',
     amenities: [] as string[],
-    images: [] as string[],
+    images: [
+      'https://images.unsplash.com/photo-1600596542815-ffad4c1539a9?auto=format&fit=crop&q=80&w=1000',
+      'https://images.unsplash.com/photo-1512917774080-9991f1c4c750?auto=format&fit=crop&q=80&w=1000',
+      'https://images.unsplash.com/photo-1600607687920-4e2a09cf159d?auto=format&fit=crop&q=80&w=1000'
+    ],
     category: '',
+    listing_purpose: 'rent' as 'rent' | 'sale' | 'offplan',
+    completion_date: '',
+    developer_name: '',
+    units_total: '',
+    units_available: '',
     coords: {
       latitude: -1.2921,
       longitude: 36.8219,
     }
   });
+
+  const [customAmenity, setCustomAmenity] = useState('');
+
+  const handleAddCustomAmenity = () => {
+    if (customAmenity.trim() && !formData.amenities.includes(customAmenity.trim())) {
+      toggleAmenity(customAmenity.trim());
+      setCustomAmenity('');
+    }
+  };
 
   useEffect(() => {
     if (initialData) {
@@ -94,6 +114,11 @@ export const PostListingForm: React.FC<Props> = ({ onClose, onSubmit, initialDat
         amenities: initialData.amenities || [],
         images: initialData.images || [],
         category: initialData.category || '',
+        listing_purpose: initialData.listing_purpose || 'rent',
+        completion_date: initialData.completion_date || initialData.completionDate || '',
+        developer_name: initialData.developer_name || initialData.developerName || '',
+        units_total: initialData.units_total?.toString() || initialData.unitsTotal?.toString() || '',
+        units_available: initialData.units_available?.toString() || initialData.unitsAvailable?.toString() || '',
         coords: initialData.latitude ? { latitude: initialData.latitude, longitude: initialData.longitude } : { latitude: -1.2921, longitude: 36.8219 }
       });
     }
@@ -289,6 +314,16 @@ export const PostListingForm: React.FC<Props> = ({ onClose, onSubmit, initialDat
     }));
   };
 
+  const moveImage = (index: number, direction: 'left' | 'right') => {
+    if ((direction === 'left' && index === 0) || (direction === 'right' && index === formData.images.length - 1)) return;
+    setFormData(prev => {
+      const newImages = [...prev.images];
+      const swapIndex = direction === 'left' ? index - 1 : index + 1;
+      [newImages[index], newImages[swapIndex]] = [newImages[swapIndex], newImages[index]];
+      return { ...prev, images: newImages };
+    });
+  };
+
   const renderProgress = () => (
     <View style={styles.progressContainer}>
       {[1, 2, 3].map((s) => (
@@ -445,9 +480,87 @@ export const PostListingForm: React.FC<Props> = ({ onClose, onSubmit, initialDat
         </View>
       </View>
 
+      <View style={{ marginTop: SPACING.md }}>
+        <InputLabel label="Listing Purpose" />
+        <View style={{ flexDirection: 'row', gap: 6 }}>
+          <TouchableOpacity 
+            style={[styles.input, { flex: 1, paddingHorizontal: 4, justifyContent: 'center', backgroundColor: formData.listing_purpose === 'rent' ? COLORS.brand : COLORS.background }]}
+            onPress={() => handleInputChange('listing_purpose', 'rent')}
+          >
+            <Text bold color={formData.listing_purpose === 'rent' ? COLORS.white : COLORS.text} style={{ textAlign: 'center', fontSize: 13 }}>For Rent</Text>
+          </TouchableOpacity>
+          <TouchableOpacity 
+            style={[styles.input, { flex: 1, paddingHorizontal: 4, justifyContent: 'center', backgroundColor: formData.listing_purpose === 'sale' ? COLORS.brand : COLORS.background }]}
+            onPress={() => handleInputChange('listing_purpose', 'sale')}
+          >
+            <Text bold color={formData.listing_purpose === 'sale' ? COLORS.white : COLORS.text} style={{ textAlign: 'center', fontSize: 13 }}>For Sale</Text>
+          </TouchableOpacity>
+          <TouchableOpacity 
+            style={[styles.input, { flex: 1.5, paddingHorizontal: 4, justifyContent: 'center', backgroundColor: formData.listing_purpose === 'offplan' ? '#D97706' : COLORS.background }]}
+            onPress={() => handleInputChange('listing_purpose', 'offplan')}
+          >
+            <Text bold color={formData.listing_purpose === 'offplan' ? COLORS.white : COLORS.text} style={{ textAlign: 'center', fontSize: 12 }}>🏗️ Under Dev</Text>
+          </TouchableOpacity>
+        </View>
+      </View>
+
+      {formData.listing_purpose === 'offplan' && (
+        <View style={{ marginTop: SPACING.md, backgroundColor: '#FFFBEB', padding: SPACING.md, borderRadius: RADIUS.md, borderWidth: 1, borderColor: '#FCD34D' }}>
+          <Text variant="small" bold color="#92400E" style={{ marginBottom: SPACING.sm }}>
+            🏗️ Under Development Details
+          </Text>
+          <View style={styles.row}>
+            <View style={{ flex: 1, marginRight: SPACING.sm }}>
+              <InputLabel label="Developer / Company Name" />
+              <TextInput
+                style={[styles.input, { backgroundColor: COLORS.card }]}
+                placeholder="e.g. Apex Heights Ltd"
+                placeholderTextColor="#999"
+                value={formData.developer_name}
+                onChangeText={(v) => handleInputChange('developer_name', v)}
+              />
+            </View>
+            <View style={{ flex: 1 }}>
+              <InputLabel label="Expected Completion" />
+              <TextInput
+                style={[styles.input, { backgroundColor: COLORS.card }]}
+                placeholder="e.g. Q4 2026 / Dec 2026"
+                placeholderTextColor="#999"
+                value={formData.completion_date}
+                onChangeText={(v) => handleInputChange('completion_date', v)}
+              />
+            </View>
+          </View>
+          <View style={[styles.row, { marginTop: SPACING.sm }]}>
+            <View style={{ flex: 1, marginRight: SPACING.sm }}>
+              <InputLabel label="Total Units" />
+              <TextInput
+                style={[styles.input, { backgroundColor: COLORS.card }]}
+                placeholder="e.g. 60"
+                placeholderTextColor="#999"
+                keyboardType="numeric"
+                value={formData.units_total}
+                onChangeText={(v) => handleInputChange('units_total', v)}
+              />
+            </View>
+            <View style={{ flex: 1 }}>
+              <InputLabel label="Available Units" />
+              <TextInput
+                style={[styles.input, { backgroundColor: COLORS.card }]}
+                placeholder="e.g. 15"
+                placeholderTextColor="#999"
+                keyboardType="numeric"
+                value={formData.units_available}
+                onChangeText={(v) => handleInputChange('units_available', v)}
+              />
+            </View>
+          </View>
+        </View>
+      )}
+
       <View style={[styles.row, { zIndex: 100, marginTop: SPACING.md }]}>
         <View style={{ flex: 1, marginRight: SPACING.md }}>
-          <InputLabel label="Rent (KSh / month)" />
+          <InputLabel label={formData.listing_purpose === 'sale' ? "Sale Price (KSh)" : formData.listing_purpose === 'offplan' ? "Starting Price / From (KSh)" : "Rent (KSh / month)"} />
           <TextInput
             style={styles.input}
             placeholder="e.g. 85000"
@@ -587,6 +700,14 @@ export const PostListingForm: React.FC<Props> = ({ onClose, onSubmit, initialDat
                   <Ionicons name="play-circle" size={24} color={COLORS.white} />
                 </View>
               )}
+              <View style={{ flexDirection: 'row', justifyContent: 'space-between', position: 'absolute', bottom: -20, left: 0, right: 0 }}>
+                <TouchableOpacity onPress={() => moveImage(index, 'left')} disabled={index === 0} style={{ opacity: index === 0 ? 0.3 : 1 }}>
+                  <Ionicons name="arrow-back-circle" size={20} color={COLORS.brand} />
+                </TouchableOpacity>
+                <TouchableOpacity onPress={() => moveImage(index, 'right')} disabled={index === formData.images.length - 1} style={{ opacity: index === formData.images.length - 1 ? 0.3 : 1 }}>
+                  <Ionicons name="arrow-forward-circle" size={20} color={COLORS.brand} />
+                </TouchableOpacity>
+              </View>
               <TouchableOpacity
                 style={styles.removeImageBtn}
                 onPress={() => removeImage(index)}
@@ -608,7 +729,7 @@ export const PostListingForm: React.FC<Props> = ({ onClose, onSubmit, initialDat
 
       <InputLabel label="Amenities" />
       <View style={styles.amenitiesContainer}>
-        {['WiFi', 'Parking', 'Gym', 'Pool', 'Security', 'Water 24/7', 'Generator', 'Garden', 'Furnished'].map((amenity) => (
+        {Array.from(new Set(['WiFi', 'Parking', 'Gym', 'Pool', 'Security', 'Water 24/7', 'Generator', 'Garden', 'Furnished', ...formData.amenities])).map((amenity) => (
           <TouchableOpacity
             key={amenity}
             style={[
@@ -624,8 +745,24 @@ export const PostListingForm: React.FC<Props> = ({ onClose, onSubmit, initialDat
             >
               {amenity}
             </Text>
+            {!['WiFi', 'Parking', 'Gym', 'Pool', 'Security', 'Water 24/7', 'Generator', 'Garden', 'Furnished'].includes(amenity) && formData.amenities.includes(amenity) && (
+               <Ionicons name="close" size={14} color={COLORS.brand} style={{ marginLeft: 4 }} />
+            )}
           </TouchableOpacity>
         ))}
+      </View>
+      <View style={{ flexDirection: 'row', marginTop: SPACING.sm, gap: SPACING.sm }}>
+        <TextInput
+          style={[styles.input, { flex: 1 }]}
+          placeholder="Add custom amenity..."
+          placeholderTextColor="#999"
+          value={customAmenity}
+          onChangeText={setCustomAmenity}
+          onSubmitEditing={handleAddCustomAmenity}
+        />
+        <TouchableOpacity style={{ backgroundColor: COLORS.brand, justifyContent: 'center', paddingHorizontal: SPACING.md, borderRadius: RADIUS.lg }} onPress={handleAddCustomAmenity}>
+          <Text bold color={COLORS.white}>Add</Text>
+        </TouchableOpacity>
       </View>
       {renderFormButtons()}
     </View>
@@ -871,6 +1008,7 @@ const styles = StyleSheet.create({
   },
   imageWrapper: {
     position: 'relative',
+    marginBottom: 24,
   },
   thumbnail: {
     width: 80,

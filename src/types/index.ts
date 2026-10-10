@@ -40,10 +40,26 @@ export interface Listing {
   postedAt: string;
   status: 'Available' | 'Taken';
   available: boolean;
+  listing_purpose?: 'rent' | 'sale' | 'offplan';
   landlordId?: string; // user.id of the landlord who posted it
   phone?: string;
   latitude?: number;
   longitude?: number;
+  completionDate?: string;
+  developerName?: string;
+  unitsTotal?: number;
+  unitsAvailable?: number;
+}
+
+export interface OffPlanInterest {
+  id: string;
+  listingId: string;
+  userId?: string;
+  name: string;
+  email: string;
+  phone: string;
+  notes?: string;
+  createdAt: string;
 }
 
 export type RootTabParamList = {

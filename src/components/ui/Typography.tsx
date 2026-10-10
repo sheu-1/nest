@@ -1,34 +1,35 @@
 import React from 'react';
-import { Text as RNText, TextProps, StyleSheet } from 'react-native';
-import { TYPOGRAPHY, COLORS } from '../../constants/theme';
+import { Text as RNText, TextProps } from 'react-native';
+import { useTheme } from '../../hooks/useTheme';
+import { FONT } from '../../constants/theme';
+
+type TypographyVariant = 'h1' | 'h2' | 'h3' | 'body' | 'caption' | 'small' | 'price';
 
 interface Props extends TextProps {
-  variant?: keyof typeof TYPOGRAPHY;
+  variant?: TypographyVariant;
   color?: string;
   align?: 'left' | 'center' | 'right';
   bold?: boolean;
 }
 
-export const Text: React.FC<Props> = ({ 
-  variant = 'body', 
-  color, 
-  align = 'left', 
-  bold, 
-  style, 
-  children, 
-  ...props 
+export const Text: React.FC<Props> = ({
+  variant = 'body',
+  color,
+  align = 'left',
+  bold,
+  style,
+  children,
+  ...props
 }) => {
-  const getFontFamily = () => {
-    if (bold) return 'Inter_700Bold';
-    return TYPOGRAPHY[variant].fontFamily;
-  };
+  const { typography } = useTheme();
+  const base = typography[variant];
 
   return (
     <RNText
       style={[
-        TYPOGRAPHY[variant],
-        { textAlign: align, fontFamily: getFontFamily() },
-        color ? { color } : {},
+        base,
+        { textAlign: align, fontFamily: bold ? FONT.bold : base.fontFamily },
+        color ? { color } : undefined,
         style,
       ]}
       {...props}
@@ -37,4 +38,3 @@ export const Text: React.FC<Props> = ({
     </RNText>
   );
 };
-

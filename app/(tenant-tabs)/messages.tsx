@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useCallback } from 'react';
 import {
   View,
   StyleSheet,
@@ -10,12 +10,13 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
-import { COLORS, RADIUS, SPACING } from '../../src/constants/theme';
+import { RADIUS, SPACING } from '../../src/constants/theme';
+import { useTheme } from '../../src/hooks/useTheme';
 import { Text } from '../../src/components/ui/Typography';
 import { useAuth } from '../../src/context/AuthContext';
 import { supabase } from '../../src/lib/supabase';
 import { ChatModal } from '../../src/components/chat/ChatModal';
-import { useFocusEffect } from '@react-navigation/native';
+import { useFocusEffect, useRouter } from 'expo-router';
 
 interface ConversationThread {
   id: string;
@@ -43,24 +44,14 @@ const getInitials = (name: string) => {
   return parts[0].slice(0, 2).toUpperCase();
 };
 
-const getAvatarBgColor = (name: string) => {
-  let hash = 0;
-  for (let i = 0; i < name.length; i++) {
-    hash = name.charCodeAt(i) + ((hash << 5) - hash);
-  }
-  const colors = ['#C8511B', '#7a480d', '#7a480d', '#D84315', '#E65100', '#7a480d'];
-  const index = Math.abs(hash) % colors.length;
-  return colors[index];
-};
-
 export default function TenantMessagesScreen() {
+  const router = useRouter();
   const { user } = useAuth();
+  const { colors } = useTheme();
   const [conversations, setConversations] = useState<ConversationThread[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [isRefreshing, setIsRefreshing] = useState(false);
   const [activeChat, setActiveChat] = useState<ConversationThread | null>(null);
-
-
 
   const loadConversations = useCallback(async () => {
     if (!user) return;
@@ -137,13 +128,39 @@ export default function TenantMessagesScreen() {
     }
   };
 
+  if (!user) {
+    return (
+      <SafeAreaView style={[styles.container, { backgroundColor: colors.background }]} edges={['top', 'left', 'right']}>
+        <View style={[styles.header, { backgroundColor: colors.background, borderBottomColor: colors.hairline }]}>
+          <Text variant="h1" bold color={colors.accent}>Messages 💬</Text>
+          <Text variant="caption" color={colors.mutedText}>
+            Enquiries about your dream homes
+          </Text>
+        </View>
+        <View style={styles.emptyState}>
+          <Ionicons name="lock-closed-outline" size={64} color={colors.hairline} />
+          <Text variant="h3" color={colors.text} style={{ marginTop: SPACING.md }}>Sign in Required</Text>
+          <Text variant="body" color={colors.mutedText} style={{ marginTop: SPACING.sm, textAlign: 'center', marginBottom: SPACING.lg }}>
+            You need an account to view and send messages.
+          </Text>
+          <TouchableOpacity 
+            style={{ backgroundColor: colors.accent, paddingHorizontal: SPACING.lg, paddingVertical: SPACING.sm, borderRadius: RADIUS.md }}
+            onPress={() => router.push('/(auth)/sign-in')}
+          >
+            <Text variant="body" bold color={colors.white}>Sign In</Text>
+          </TouchableOpacity>
+        </View>
+      </SafeAreaView>
+    );
+  }
+
   return (
-    <SafeAreaView style={styles.container} edges={['top', 'left', 'right']}>
+    <SafeAreaView style={[styles.container, { backgroundColor: colors.background }]} edges={['top', 'left', 'right']}>
       
       {/* Messages Header */}
-      <View style={styles.header}>
-        <Text variant="h1" bold style={{ color: COLORS.brand }}>Messages 💬</Text>
-        <Text variant="caption" color={COLORS.secondaryText}>
+      <View style={[styles.header, { backgroundColor: colors.background, borderBottomColor: colors.hairline }]}>
+        <Text variant="h1" bold color={colors.accent}>Messages 💬</Text>
+        <Text variant="caption" color={colors.mutedText}>
           Enquiries about your dream homes
         </Text>
       </View>
@@ -151,8 +168,8 @@ export default function TenantMessagesScreen() {
       {/* Conversations Threads List */}
       {isLoading ? (
         <View style={styles.loader}>
-          <ActivityIndicator color={COLORS.brand} size="large" />
-          <Text variant="body" color={COLORS.secondaryText} style={{ marginTop: SPACING.md }}>
+          <ActivityIndicator color={colors.accent} size="large" />
+          <Text variant="body" color={colors.mutedText} style={{ marginTop: SPACING.md }}>
             Loading your chats...
           </Text>
         </View>
@@ -162,31 +179,31 @@ export default function TenantMessagesScreen() {
           keyExtractor={(item) => item.id}
           contentContainerStyle={styles.listContainer}
           refreshControl={
-            <RefreshControl refreshing={isRefreshing} onRefresh={onRefresh} colors={[COLORS.brand]} />
+            <RefreshControl refreshing={isRefreshing} onRefresh={onRefresh} colors={[colors.accent]} />
           }
           renderItem={({ item }) => (
             <TouchableOpacity 
-              style={styles.threadCard}
+              style={[styles.threadCard, { backgroundColor: colors.surface, borderColor: colors.hairline }]}
               activeOpacity={0.9}
               onPress={() => setActiveChat(item)}
             >
-              <View style={[styles.avatarCircle, { backgroundColor: getAvatarBgColor(item.recipient.name) }]}>
+              <View style={[styles.avatarCircle, { backgroundColor: colors.accent }]}>
                 <Text style={styles.avatarInitials}>{getInitials(item.recipient.name)}</Text>
               </View>
               
               <View style={styles.threadContent}>
                 <View style={styles.threadHeader}>
-                  <Text variant="body" bold style={{ fontSize: 15 }}>{item.recipient.name}</Text>
-                  <Text variant="small" color={COLORS.secondaryText}>
+                  <Text variant="body" bold color={colors.text} style={{ fontSize: 15 }}>{item.recipient.name}</Text>
+                  <Text variant="small" color={colors.mutedText}>
                     {getRelativeTime(item.updated_at)}
                   </Text>
                 </View>
                 
-                <Text variant="caption" color={COLORS.brand} bold style={{ marginTop: 2 }}>
+                <Text variant="caption" color={colors.accent} bold style={{ marginTop: 2 }}>
                   🏡 {item.listing.title}
                 </Text>
                 
-                <Text variant="body" color={COLORS.secondaryText} numberOfLines={1} style={styles.lastMessage}>
+                <Text variant="body" color={colors.mutedText} numberOfLines={1} style={styles.lastMessage}>
                   {item.last_message}
                 </Text>
               </View>
@@ -196,9 +213,9 @@ export default function TenantMessagesScreen() {
           )}
           ListEmptyComponent={
             <View style={styles.emptyState}>
-              <Ionicons name="chatbubbles-outline" size={64} color={COLORS.border} />
-              <Text variant="h3" style={{ marginTop: SPACING.md }}>No Conversations Yet</Text>
-              <Text variant="body" color={COLORS.secondaryText} style={{ marginTop: SPACING.sm, textAlign: 'center' }}>
+              <Ionicons name="chatbubbles-outline" size={64} color={colors.hairline} />
+              <Text variant="h3" color={colors.text} style={{ marginTop: SPACING.md }}>No Conversations Yet</Text>
+              <Text variant="body" color={colors.mutedText} style={{ marginTop: SPACING.sm, textAlign: 'center' }}>
                 When you inquire about listings, your messages will appear here.
               </Text>
             </View>
@@ -231,15 +248,12 @@ export default function TenantMessagesScreen() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: COLORS.background,
   },
   header: {
     paddingHorizontal: SPACING.lg,
     paddingTop: SPACING.md,
     paddingBottom: SPACING.md,
     borderBottomWidth: 1,
-    borderBottomColor: COLORS.border,
-    backgroundColor: COLORS.background,
   },
   loader: {
     flex: 1,
@@ -250,27 +264,15 @@ const styles = StyleSheet.create({
     paddingHorizontal: SPACING.lg,
     paddingVertical: SPACING.md,
     gap: SPACING.md,
-    paddingBottom: 100, // Account for custom bottom tabs bar pill!
+    paddingBottom: 100,
   },
   threadCard: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: COLORS.card, // Set to dark chocolate!
     padding: SPACING.md,
     borderRadius: RADIUS.lg,
     borderWidth: 1,
-    borderColor: COLORS.border,
     gap: SPACING.md,
-    shadowColor: COLORS.brand,
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.02,
-    shadowRadius: 4,
-    elevation: 1,
-  },
-  avatar: {
-    width: 46,
-    height: 46,
-    borderRadius: 23,
   },
   avatarCircle: {
     width: 46,
@@ -283,7 +285,6 @@ const styles = StyleSheet.create({
     color: '#FFFFFF',
     fontSize: 15,
     fontWeight: 'bold',
-    fontFamily: 'Inter_700Bold',
   },
   threadContent: {
     flex: 1,
@@ -309,3 +310,4 @@ const styles = StyleSheet.create({
     paddingHorizontal: SPACING.xl,
   },
 });
+
