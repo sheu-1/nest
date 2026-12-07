@@ -21,7 +21,7 @@ interface AuthContextType {
   switchRole: () => Promise<void>; // toggle between tenant and landlord
   signIn: (credentials: SignInWithPasswordCredentials) => Promise<{ error: any }>;
   signUp: (credentials: SignUpWithPasswordCredentials) => Promise<{ error: any }>;
-  signInWithGoogle: () => Promise<{ error: any }>;
+  signInWithGoogle: (preferredRole?: UserRole) => Promise<{ error: any; role?: UserRole }>;
   resetPasswordForEmail: (email: string) => Promise<{ error: any }>;
   signOut: () => Promise<void>;
 }
@@ -142,7 +142,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     return await supabase.auth.signUp(credentials);
   };
 
-  const signInWithGoogle = async () => {
+  const signInWithGoogle = async (preferredRole?: UserRole): Promise<{ error: any; role?: UserRole }> => {
     try {
       const redirectUrl = Linking.createURL('/(auth)/sign-in');
       const { data, error } = await supabase.auth.signInWithOAuth({
@@ -159,16 +159,57 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         const result = await WebBrowser.openAuthSessionAsync(data.url, redirectUrl);
         if (result.type === 'success' && result.url) {
           const parsed = Linking.parse(result.url);
-          const access_token = parsed.queryParams?.access_token as string | undefined;
-          const refresh_token = parsed.queryParams?.refresh_token as string | undefined;
+          const hashPart = result.url.includes('#') ? result.url.split('#')[1] : '';
+          const hashParams = new URLSearchParams(hashPart);
+          const queryPart = result.url.includes('?') ? result.url.split('?')[1].split('#')[0] : '';
+          const queryParams = new URLSearchParams(queryPart);
 
-          if (access_token && refresh_token) {
-            const { error: sessionError } = await supabase.auth.setSession({
+          const code = (parsed.queryParams?.code as string | undefined) || queryParams.get('code') || undefined;
+          const access_token =
+            (parsed.queryParams?.access_token as string | undefined) ||
+            queryParams.get('access_token') ||
+            hashParams.get('access_token') ||
+            undefined;
+          const refresh_token =
+            (parsed.queryParams?.refresh_token as string | undefined) ||
+            queryParams.get('refresh_token') ||
+            hashParams.get('refresh_token') ||
+            undefined;
+
+          let activeUser: User | null = null;
+          if (code) {
+            const { data: exchData, error: exchErr } = await supabase.auth.exchangeCodeForSession(code);
+            if (exchErr) throw exchErr;
+            activeUser = exchData?.user ?? exchData?.session?.user ?? null;
+          } else if (access_token && refresh_token) {
+            const { data: sessData, error: sessionError } = await supabase.auth.setSession({
               access_token,
               refresh_token,
             });
             if (sessionError) throw sessionError;
-            return { error: null };
+            activeUser = sessData?.user ?? sessData?.session?.user ?? null;
+          }
+
+          if (activeUser) {
+            const { data: profile } = await supabase
+              .from('profiles')
+              .select('role')
+              .eq('id', activeUser.id)
+              .maybeSingle();
+
+            const existingRole = (profile?.role || activeUser.user_metadata?.role) as UserRole | undefined;
+            const resolvedRole: UserRole = existingRole || preferredRole || 'tenant';
+
+            if (!existingRole && preferredRole) {
+              try {
+                await supabase.auth.updateUser({ data: { role: resolvedRole } });
+                await supabase.from('profiles').upsert({ id: activeUser.id, role: resolvedRole });
+              } catch (_) {}
+            }
+
+            setRoleState(resolvedRole);
+            await storage.setRole(resolvedRole);
+            return { error: null, role: resolvedRole };
           }
         }
       }

@@ -245,7 +245,7 @@ function jsonError(message: string, _status: number): Response {
   });
 }
 
-async function logUsageWarning(supabaseAdmin: ReturnType<typeof createClient>, type: string) {
+async function logUsageWarning(supabaseAdmin: any, type: string) {
   try {
     await supabaseAdmin.from('id_verifications').insert({
       user_id: '00000000-0000-0000-0000-000000000000', // system entry

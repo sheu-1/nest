@@ -5,41 +5,43 @@ import { useLocalSearchParams, useRouter } from 'expo-router';
 import { ChatBox } from '../../src/components/ChatBox';
 import { Ionicons } from '@expo/vector-icons';
 import { COLORS, FONT, SPACING } from '../../src/constants/theme';
+import { useTheme } from '../../src/hooks/useTheme';
 import { Text } from '../../src/components/ui/Typography';
 
 export default function ChatScreen() {
   const { id, name, listing } = useLocalSearchParams<{ id: string; name?: string; listing?: string }>();
   const router = useRouter();
+  const { colors } = useTheme();
 
   const otherUserName = name ? decodeURIComponent(name) : 'User';
   const listingTitle  = listing ? decodeURIComponent(listing) : undefined;
 
   if (!id) {
     return (
-      <SafeAreaView style={styles.container}>
-        <Text>Conversation not found.</Text>
+      <SafeAreaView style={[styles.container, { backgroundColor: colors.background }]}>
+        <Text color={colors.text}>Conversation not found.</Text>
       </SafeAreaView>
     );
   }
 
   return (
-    <SafeAreaView style={styles.container} edges={['top', 'left', 'right']}>
+    <SafeAreaView style={[styles.container, { backgroundColor: colors.background }]} edges={['top', 'left', 'right']}>
       {/* Header */}
-      <View style={styles.navBar}>
+      <View style={[styles.navBar, { backgroundColor: colors.surface, borderBottomColor: colors.hairline }]}>
         <TouchableOpacity onPress={() => router.back()} style={styles.backBtn} hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}>
-          <Ionicons name="chevron-back" size={24} color={COLORS.text} />
+          <Ionicons name="chevron-back" size={24} color={colors.text} />
         </TouchableOpacity>
 
         {/* Avatar + name */}
         <View style={styles.headerCenter}>
-          <View style={styles.headerAvatar}>
+          <View style={[styles.headerAvatar, { backgroundColor: colors.accent }]}>
             <Text style={styles.headerInitials}>
               {otherUserName.slice(0, 1).toUpperCase()}
             </Text>
           </View>
           <View>
-            <Text style={styles.headerName} numberOfLines={1}>{otherUserName}</Text>
-            <Text style={styles.headerSub}>Tap to view profile</Text>
+            <Text style={[styles.headerName, { color: colors.text }]} numberOfLines={1}>{otherUserName}</Text>
+            <Text style={[styles.headerSub, { color: colors.mutedText }]}>Tap to view profile</Text>
           </View>
         </View>
 

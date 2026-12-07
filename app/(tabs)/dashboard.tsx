@@ -256,6 +256,8 @@ export default function LandlordDashboard() {
   const insets = useSafeAreaInsets();
   const { colors } = useTheme();
   const [listings, setListings] = useState<Listing[]>([]);
+  const [inquiriesCount, setInquiriesCount] = useState(0);
+  const [followersCount, setFollowersCount] = useState(0);
   const [isLoading, setIsLoading] = useState(true);
   const [isRefreshing, setIsRefreshing] = useState(false);
   const [statusFilter, setStatusFilter] = useState<'all' | 'available' | 'taken'>('all');
@@ -305,11 +307,33 @@ export default function LandlordDashboard() {
         amenities: d.amenities ?? [],
         landlord: { id: d.landlord_id, name: d.landlord_name ?? 'You', avatar: '', rating: 0 },
         postedAt: d.created_at,
-        status: d.available ? 'Available' : 'Taken',
+        status: d.available !== false ? 'Available' : 'Taken',
         available: d.available ?? true,
+        listing_purpose: d.listing_purpose,
         landlordId: d.landlord_id,
+        phone: d.phone ?? '',
+        latitude: d.latitude != null ? Number(d.latitude) : undefined,
+        longitude: d.longitude != null ? Number(d.longitude) : undefined,
+        completionDate: d.completion_date ?? undefined,
+        developerName: d.developer_name ?? undefined,
+        unitsTotal: d.units_total ?? undefined,
+        unitsAvailable: d.units_available ?? undefined,
       }));
       setListings(mapped);
+
+      const { count } = await supabase
+        .from('conversations')
+        .select('id', { count: 'exact', head: true })
+        .eq('landlord_id', user.id);
+      setInquiriesCount(count ?? 0);
+
+      try {
+        const { count: fCount, error: fErr } = await supabase
+          .from('landlord_followers')
+          .select('id', { count: 'exact', head: true })
+          .eq('landlord_id', user.id);
+        if (!fErr) setFollowersCount(fCount ?? 0);
+      } catch {}
     } catch (err: any) {
       showToast(err.message ?? 'Failed to load listings', 'error');
     } finally {
@@ -330,7 +354,7 @@ export default function LandlordDashboard() {
     try {
       const { error } = await supabase
         .from('listings')
-        .update({ available: newAvailable })
+        .update({ available: newAvailable, status: newAvailable ? 'Available' : 'Taken' })
         .eq('id', listing.id);
       if (error) throw error;
       showToast(`Marked as ${newAvailable ? 'Available' : 'Occupied'}`, 'success');
@@ -378,7 +402,7 @@ export default function LandlordDashboard() {
   const takenCount = totalListings - activeCount;
   const occupancyRate = totalListings > 0 ? Math.round((takenCount / totalListings) * 100) : 0;
   const totalRentPotential = listings.reduce((sum, l) => sum + (Number(l.price) || 0), 0);
-  const totalViews = totalListings * 12;
+  const totalViews = inquiriesCount;
 
   // Filtered listings
   const filteredListings = useMemo(() => {
@@ -451,11 +475,18 @@ export default function LandlordDashboard() {
             color="#3B82F6"
           />
           <MetricChip
-            icon="eye-outline"
+            icon="chatbubbles-outline"
             label="Tenant Inquiries"
             value={totalViews}
-            sublabel="Estimated views"
+            sublabel="Active chats"
             color={colors.warning}
+          />
+          <MetricChip
+            icon="people-outline"
+            label="Followers"
+            value={followersCount}
+            sublabel="Tracking your listings"
+            color={colors.accent}
           />
         </ScrollView>
 

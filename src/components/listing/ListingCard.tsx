@@ -9,9 +9,11 @@ import {
   Linking,
   Share,
   FlatList,
+  Alert,
 } from 'react-native';
 import MapView, { Marker, PROVIDER_GOOGLE } from 'react-native-maps';
 import { Ionicons } from '@expo/vector-icons';
+import { useVideoPlayer, VideoView } from 'expo-video';
 import { Listing } from '../../types';
 import { RADIUS, SPACING } from '../../constants/theme';
 import { useTheme } from '../../hooks/useTheme';
@@ -22,6 +24,45 @@ import { VerifiedCheckmark } from '../ui/VerificationBadge';
 import { getOrCreateConversation } from '../../hooks/useMessages';
 
 const { width } = Dimensions.get('window');
+
+const isVideoUri = (uri: string) => {
+  if (!uri) return false;
+  const cleanUri = uri.split('?')[0].toLowerCase();
+  return (
+    cleanUri.endsWith('.mp4') ||
+    cleanUri.endsWith('.mov') ||
+    cleanUri.endsWith('.m4v') ||
+    cleanUri.endsWith('.3gp') ||
+    cleanUri.endsWith('.avi') ||
+    cleanUri.endsWith('.webm') ||
+    uri.toLowerCase().includes('video')
+  );
+};
+
+const FeedVideoItem = ({ uri, style }: { uri: string; style: any }) => {
+  const player = useVideoPlayer(uri, p => {
+    p.loop = true;
+    p.muted = true;
+    p.play();
+  });
+
+  return (
+    <View style={style}>
+      <VideoView
+        style={{ width: '100%', height: '100%' }}
+        player={player}
+        nativeControls={false}
+        contentFit="cover"
+      />
+      <View style={styles.videoPill}>
+        <Ionicons name="videocam" size={12} color="#FFFFFF" />
+        <Text variant="caption" bold style={{ color: '#FFFFFF', marginLeft: 4, fontSize: 11 }}>
+          Video
+        </Text>
+      </View>
+    </View>
+  );
+};
 
 export const formatFriendlyLocation = (locationStr: string) => {
   if (!locationStr) return "Nairobi";
@@ -113,21 +154,35 @@ export const ListingCard: React.FC<Props> = ({ listing, onPress, onToggleSave, o
   };
 
   const handleOpenMaps = () => {
-    if (!user) { router.push('/(auth)/sign-in'); return; }
-    const location = listing.location;
     let destination = '';
-    const coordRegex = /^-?\d+\.\d+,\s*-?\d+\.\d+$/;
-    if (coordRegex.test(location.trim())) {
-      destination = location.trim();
+    if (listing.latitude != null && listing.longitude != null) {
+      destination = `${listing.latitude},${listing.longitude}`;
     } else {
-      destination = encodeURIComponent(location + ', Nairobi, Kenya');
+      const location = listing.location;
+      const coordRegex = /^-?\d+\.\d+,\s*-?\d+\.\d+$/;
+      if (coordRegex.test(location.trim())) {
+        destination = location.trim();
+      } else {
+        destination = encodeURIComponent(location + ', Nairobi, Kenya');
+      }
     }
     const url = `https://www.google.com/maps/dir/?api=1&destination=${destination}&travelmode=driving`;
     Linking.openURL(url).catch(() => {});
   };
 
   const handleMessagePress = async () => {
-    if (!user) { router.push('/(auth)/sign-in'); return; }
+    if (!user) {
+      Alert.alert(
+        'Sign In to Message',
+        'Sign in or create a free account to message this property owner directly in the app.',
+        [
+          { text: 'View Listing', onPress: () => onPress(listing) },
+          { text: 'Sign In', onPress: () => router.push('/(auth)/sign-in') },
+          { text: 'Cancel', style: 'cancel' },
+        ]
+      );
+      return;
+    }
     const landlordId = listing.landlord?.id || listing.landlordId;
     if (!landlordId || landlordId === user.id) return;
     const conversationId = await getOrCreateConversation({
@@ -157,9 +212,9 @@ export const ListingCard: React.FC<Props> = ({ listing, onPress, onToggleSave, o
     }
   };
 
-  const mockCoords = {
-    latitude: -1.2921 + (listing.id.length % 10) / 1000,
-    longitude: 36.8219 + (listing.id.length % 8) / 1000,
+  const mapCoords = {
+    latitude: listing.latitude != null ? Number(listing.latitude) : (-1.2921 + (listing.id.length % 10) / 1000),
+    longitude: listing.longitude != null ? Number(listing.longitude) : (36.8219 + (listing.id.length % 8) / 1000),
   };
 
   return (
@@ -186,10 +241,7 @@ export const ListingCard: React.FC<Props> = ({ listing, onPress, onToggleSave, o
                 <VerifiedCheckmark size={15} />
               )}
             </View>
-            <TouchableOpacity onPress={() => {
-              if (!user) { router.push('/(auth)/sign-in'); return; }
-              setShowMap(!showMap);
-            }}>
+            <TouchableOpacity onPress={() => setShowMap(!showMap)}>
               <Text variant="small" style={{ color: colors.accent, marginTop: 1, fontSize: 12 }}>
                 📍 {formatFriendlyLocation(listing.location)}
               </Text>
@@ -205,14 +257,14 @@ export const ListingCard: React.FC<Props> = ({ listing, onPress, onToggleSave, o
             provider={PROVIDER_GOOGLE}
             style={styles.image}
             initialRegion={{
-              ...mockCoords,
+              ...mapCoords,
               latitudeDelta: 0.008,
               longitudeDelta: 0.008,
             }}
             scrollEnabled={false}
             zoomEnabled={false}
           >
-            <Marker coordinate={mockCoords} pinColor={colors.accent} />
+            <Marker coordinate={mapCoords} pinColor={colors.accent} />
           </MapView>
         ) : (
           <FlatList
@@ -231,10 +283,14 @@ export const ListingCard: React.FC<Props> = ({ listing, onPress, onToggleSave, o
                 onPressIn={handlePressIn}
                 onPressOut={handlePressOut}
               >
-                <Image 
-                  source={{ uri: item }} 
-                  style={{ width, height: width * 1.15 }} 
-                />
+                {isVideoUri(item) ? (
+                  <FeedVideoItem uri={item} style={{ width, height: width * 1.15 }} />
+                ) : (
+                  <Image
+                    source={{ uri: item }}
+                    style={{ width, height: width * 1.15 }}
+                  />
+                )}
               </TouchableOpacity>
             )}
           />
@@ -283,24 +339,24 @@ export const ListingCard: React.FC<Props> = ({ listing, onPress, onToggleSave, o
             <Ionicons name="share-outline" size={26} color={colors.text} />
           </TouchableOpacity>
         </View>
-        <Animated.View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, transform: [{ scale: pulseAnim }] }}>
+        <Animated.View style={[styles.statusBadgesGroup, { transform: [{ scale: pulseAnim }] }]}>
           {listing.listing_purpose === 'offplan' && (
-            <Text 
-              variant="small" 
-              bold 
+            <Text
+              variant="small"
+              bold
               style={[
-                styles.statusBadge, 
+                styles.statusBadge,
                 { backgroundColor: '#FEF3C7', color: '#B45309', borderWidth: 1, borderColor: '#F59E0B' }
               ]}
             >
-              🏗️ Under Development
+              Upcoming
             </Text>
           )}
-          <Text 
-            variant="small" 
-            bold 
+          <Text
+            variant="small"
+            bold
             style={[
-              styles.statusBadge, 
+              styles.statusBadge,
               listing.status === 'Available' || !listing.status
                 ? { backgroundColor: colors.successLight, color: colors.success }
                 : { backgroundColor: colors.errorLight, color: colors.error }
@@ -383,8 +439,10 @@ const styles = StyleSheet.create({
   },
   actionBar: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
     justifyContent: 'space-between',
     alignItems: 'center',
+    gap: SPACING.sm,
     paddingHorizontal: SPACING.md,
     paddingTop: SPACING.sm,
     paddingBottom: 4,
@@ -397,12 +455,31 @@ const styles = StyleSheet.create({
   actionIcon: {
     padding: 4,
   },
+  statusBadgesGroup: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    alignItems: 'center',
+    justifyContent: 'flex-end',
+    gap: 6,
+    flexShrink: 1,
+  },
   statusBadge: {
-    paddingHorizontal: 12,
+    paddingHorizontal: 10,
     paddingVertical: 4,
     borderRadius: 12,
     fontSize: 12,
     overflow: 'hidden',
+  },
+  videoPill: {
+    position: 'absolute',
+    bottom: 14,
+    left: 14,
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: 'rgba(0,0,0,0.65)',
+    borderRadius: RADIUS.full,
+    paddingHorizontal: 10,
+    paddingVertical: 4,
   },
   captionSection: {
     paddingHorizontal: SPACING.md,

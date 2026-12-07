@@ -26,7 +26,7 @@ export default function TenantTabLayout() {
             }
           ]}>
             {state.routes
-              .filter(r => ['browse', 'saved', 'messages', 'profile'].includes(r.name))
+              .filter(r => ['browse', 'map', 'saved', 'messages', 'profile'].includes(r.name))
               .map((route) => {
                 const { options } = descriptors[route.key];
                 const label = options.title !== undefined ? options.title : route.name;
@@ -45,9 +45,10 @@ export default function TenantTabLayout() {
 
                 let iconName: any = 'home-outline';
                 if (route.name === 'browse')   iconName = isFocused ? 'search'        : 'search-outline';
+                else if (route.name === 'map')      iconName = isFocused ? 'map'           : 'map-outline';
                 else if (route.name === 'saved')    iconName = isFocused ? 'heart'         : 'heart-outline';
                 else if (route.name === 'messages') iconName = isFocused ? 'chatbubble'    : 'chatbubble-outline';
-                else if (route.name === 'profile')  iconName = isFocused ? 'person'         : 'person-outline';
+                else if (route.name === 'profile')  iconName = isFocused ? 'person'        : 'person-outline';
 
                 const tabColor = isFocused ? colors.accent : colors.mutedText;
 
@@ -71,10 +72,10 @@ export default function TenantTabLayout() {
       screenOptions={{ headerShown: false }}
     >
       <Tabs.Screen name="browse"   options={{ title: 'Explore' }} />
+      <Tabs.Screen name="map"      options={{ title: 'Map' }} />
       <Tabs.Screen name="saved"    options={{ title: 'Saved' }} />
       <Tabs.Screen name="messages" options={{ title: 'Messages' }} />
       <Tabs.Screen name="profile"  options={{ title: 'Profile' }} />
-      <Tabs.Screen name="map"      options={{ href: null }} />
     </Tabs>
   );
 }

@@ -92,6 +92,9 @@ CREATE POLICY "Landlords can insert listings" ON public.listings FOR INSERT WITH
 DROP POLICY IF EXISTS "Landlords can update own listings" ON public.listings;
 CREATE POLICY "Landlords can update own listings" ON public.listings FOR UPDATE USING (auth.uid() = landlord_id);
 
+DROP POLICY IF EXISTS "Landlords can delete own listings" ON public.listings;
+CREATE POLICY "Landlords can delete own listings" ON public.listings FOR DELETE USING (auth.uid() = landlord_id);
+
 -- Saved Listings Policies
 DROP POLICY IF EXISTS "Users can view own saved listings" ON public.saved_listings;
 CREATE POLICY "Users can view own saved listings" ON public.saved_listings FOR SELECT USING (auth.uid() = user_id);

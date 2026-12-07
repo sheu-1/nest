@@ -16,7 +16,7 @@ import {
 } from 'react-native';
 
 const SCREEN = Dimensions.get('window');
-const MAPS_API_KEY = process.env.EXPO_PUBLIC_GOOGLE_MAPS_API_KEY ?? '';
+const MAPS_API_KEY = process.env.EXPO_PUBLIC_GOOGLE_PLACES_API_KEY ?? process.env.EXPO_PUBLIC_GOOGLE_MAPS_API_KEY ?? '';
 import MapView, { Marker, PROVIDER_GOOGLE } from 'react-native-maps';
 import { Ionicons } from '@expo/vector-icons';
 import * as ImagePicker from 'expo-image-picker';
@@ -60,6 +60,37 @@ interface Props {
   initialData?: any;
 }
 
+const FALLBACK_KENYA_PLACES: { description: string; placeId: string; lat: number; lng: number }[] = [
+  { description: 'Westlands, Nairobi', placeId: 'ke-westlands', lat: -1.2682, lng: 36.8081 },
+  { description: 'Kilimani, Nairobi', placeId: 'ke-kilimani', lat: -1.2901, lng: 36.7829 },
+  { description: 'Kileleshwa, Nairobi', placeId: 'ke-kileleshwa', lat: -1.2789, lng: 36.7915 },
+  { description: 'Lavington, Nairobi', placeId: 'ke-lavington', lat: -1.2882, lng: 36.7681 },
+  { description: 'Karen, Nairobi', placeId: 'ke-karen', lat: -1.3200, lng: 36.7024 },
+  { description: 'Parklands, Nairobi', placeId: 'ke-parklands', lat: -1.2612, lng: 36.8190 },
+  { description: 'Upper Hill, Nairobi', placeId: 'ke-upperhill', lat: -1.2986, lng: 36.8167 },
+  { description: 'Ngara, Nairobi', placeId: 'ke-ngara', lat: -1.2756, lng: 36.8260 },
+  { description: 'South B, Nairobi', placeId: 'ke-southb', lat: -1.3117, lng: 36.8374 },
+  { description: 'South C, Nairobi', placeId: 'ke-southc', lat: -1.3217, lng: 36.8274 },
+  { description: "Lang'ata, Nairobi", placeId: 'ke-langata', lat: -1.3324, lng: 36.8024 },
+  { description: 'Runda, Nairobi', placeId: 'ke-runda', lat: -1.2182, lng: 36.8081 },
+  { description: 'Gigiri, Nairobi', placeId: 'ke-gigiri', lat: -1.2382, lng: 36.8281 },
+  { description: 'Muthaiga, Nairobi', placeId: 'ke-muthaiga', lat: -1.2530, lng: 36.8350 },
+  { description: 'Kitisuru, Nairobi', placeId: 'ke-kitisuru', lat: -1.2340, lng: 36.7740 },
+  { description: 'Ngong Road, Nairobi', placeId: 'ke-ngongrd', lat: -1.3000, lng: 36.7600 },
+  { description: 'Kasarani, Nairobi', placeId: 'ke-kasarani', lat: -1.2219, lng: 36.8965 },
+  { description: 'Roysambu, Nairobi', placeId: 'ke-roysambu', lat: -1.2185, lng: 36.8856 },
+  { description: 'Donholm, Nairobi', placeId: 'ke-donholm', lat: -1.2960, lng: 36.8897 },
+  { description: 'Embakasi, Nairobi', placeId: 'ke-embakasi', lat: -1.3236, lng: 36.9128 },
+  { description: 'Syokimau, Machakos', placeId: 'ke-syokimau', lat: -1.3482, lng: 36.9281 },
+  { description: 'Ruaka, Kiambu', placeId: 'ke-ruaka', lat: -1.2090, lng: 36.7830 },
+  { description: 'Kikuyu, Kiambu', placeId: 'ke-kikuyu', lat: -1.2463, lng: 36.6634 },
+  { description: 'Thika, Kiambu', placeId: 'ke-thika', lat: -1.0332, lng: 37.0693 },
+  { description: 'Nyali, Mombasa', placeId: 'ke-nyali', lat: -4.0273, lng: 39.7082 },
+  { description: 'Bamburi, Mombasa', placeId: 'ke-bamburi', lat: -3.9873, lng: 39.7230 },
+  { description: 'Milimani, Kisumu', placeId: 'ke-kisumu', lat: -0.1022, lng: 34.7617 },
+  { description: 'Milimani, Nakuru', placeId: 'ke-nakuru', lat: -0.2833, lng: 36.0667 },
+];
+
 export const PostListingForm: React.FC<Props> = ({ onClose, onSubmit, initialData }) => {
   const { colors } = useTheme();
   const [step, setStep] = useState(1);
@@ -72,13 +103,9 @@ export const PostListingForm: React.FC<Props> = ({ onClose, onSubmit, initialDat
     beds: '',
     baths: '',
     phone: '+254',
-    description: 'A stunning and spacious property featuring modern architecture, excellent natural lighting, and premium finishes. It includes a large living area, well-equipped kitchen, and secure parking. Located in a friendly neighborhood with easy access to amenities, it is perfect for comfortable living.',
+    description: '',
     amenities: [] as string[],
-    images: [
-      'https://images.unsplash.com/photo-1600596542815-ffad4c1539a9?auto=format&fit=crop&q=80&w=1000',
-      'https://images.unsplash.com/photo-1512917774080-9991f1c4c750?auto=format&fit=crop&q=80&w=1000',
-      'https://images.unsplash.com/photo-1600607687920-4e2a09cf159d?auto=format&fit=crop&q=80&w=1000'
-    ],
+    images: [] as string[],
     category: '',
     listing_purpose: 'rent' as 'rent' | 'sale' | 'offplan',
     completion_date: '',
@@ -92,6 +119,9 @@ export const PostListingForm: React.FC<Props> = ({ onClose, onSubmit, initialDat
   });
 
   const [customAmenity, setCustomAmenity] = useState('');
+  const [placesStatusHint, setPlacesStatusHint] = useState<string | null>(null);
+  const [isLocatingGps, setIsLocatingGps] = useState(false);
+  const mapPickerRef = useRef<MapView>(null);
 
   const handleAddCustomAmenity = () => {
     if (customAmenity.trim() && !formData.amenities.includes(customAmenity.trim())) {
@@ -101,7 +131,11 @@ export const PostListingForm: React.FC<Props> = ({ onClose, onSubmit, initialDat
   };
 
   useEffect(() => {
+    setStep(1);
     if (initialData) {
+      const coords = initialData.latitude != null && initialData.longitude != null
+        ? { latitude: Number(initialData.latitude), longitude: Number(initialData.longitude) }
+        : { latitude: -1.2921, longitude: 36.8219 };
       setFormData({
         title: initialData.title || '',
         location: initialData.location || '',
@@ -109,7 +143,7 @@ export const PostListingForm: React.FC<Props> = ({ onClose, onSubmit, initialDat
         type: initialData.property_type || initialData.type || 'Apartment',
         beds: initialData.beds?.toString() || '',
         baths: initialData.baths?.toString() || '',
-        phone: initialData.phone || '',
+        phone: initialData.phone || '+254',
         description: initialData.description || '',
         amenities: initialData.amenities || [],
         images: initialData.images || [],
@@ -119,13 +153,36 @@ export const PostListingForm: React.FC<Props> = ({ onClose, onSubmit, initialDat
         developer_name: initialData.developer_name || initialData.developerName || '',
         units_total: initialData.units_total?.toString() || initialData.unitsTotal?.toString() || '',
         units_available: initialData.units_available?.toString() || initialData.unitsAvailable?.toString() || '',
-        coords: initialData.latitude ? { latitude: initialData.latitude, longitude: initialData.longitude } : { latitude: -1.2921, longitude: 36.8219 }
+        coords,
+      });
+      setTimeout(() => {
+        mapPickerRef.current?.animateToRegion({ ...coords, latitudeDelta: 0.015, longitudeDelta: 0.015 }, 400);
+      }, 200);
+    } else {
+      setFormData({
+        title: '',
+        location: '',
+        price: '',
+        type: 'Apartment',
+        beds: '',
+        baths: '',
+        phone: '+254',
+        description: '',
+        amenities: [],
+        images: [],
+        category: '',
+        listing_purpose: 'rent',
+        completion_date: '',
+        developer_name: '',
+        units_total: '',
+        units_available: '',
+        coords: { latitude: -1.2921, longitude: 36.8219 },
       });
     }
   }, [initialData]);
 
   const [showTypeDropdown, setShowTypeDropdown] = useState(false);
-  const [suggestions, setSuggestions] = useState<{ description: string; placeId: string }[]>([]);
+  const [suggestions, setSuggestions] = useState<{ description: string; placeId: string; lat?: number; lng?: number }[]>([]);
   const [showSuggestions, setShowSuggestions] = useState(false);
   const [isFetchingSuggestions, setIsFetchingSuggestions] = useState(false);
   const [isMapExpanded, setIsMapExpanded] = useState(false);
@@ -140,11 +197,22 @@ export const PostListingForm: React.FC<Props> = ({ onClose, onSubmit, initialDat
   }).current;
   const viewabilityConfig = useRef({ viewAreaCoveragePercentThreshold: 50 }).current;
 
-  // ── Google Places Autocomplete ────────────────────────────────
+  // ── Google Places Autocomplete (with local Kenya fallback) ─────
+  const applyLocalFallbackSuggestions = (text: string) => {
+    const q = text.trim().toLowerCase();
+    const matches = FALLBACK_KENYA_PLACES.filter(p => p.description.toLowerCase().includes(q)).slice(0, 6);
+    setSuggestions(matches);
+    setShowSuggestions(matches.length > 0);
+  };
+
   const fetchPlaceSuggestions = async (text: string) => {
-    if (!MAPS_API_KEY || text.trim().length < 2) {
+    if (text.trim().length < 2) {
       setSuggestions([]);
       setShowSuggestions(false);
+      return;
+    }
+    if (!MAPS_API_KEY) {
+      applyLocalFallbackSuggestions(text);
       return;
     }
     setIsFetchingSuggestions(true);
@@ -152,12 +220,22 @@ export const PostListingForm: React.FC<Props> = ({ onClose, onSubmit, initialDat
       const url = `https://maps.googleapis.com/maps/api/place/autocomplete/json?input=${encodeURIComponent(text)}&key=${MAPS_API_KEY}&components=country:ke&language=en`;
       const res = await fetch(url);
       const json = await res.json();
-      if (json.predictions) {
+      if (json.status === 'OK' && Array.isArray(json.predictions)) {
+        setPlacesStatusHint(null);
         setSuggestions(json.predictions.map((p: any) => ({ description: p.description, placeId: p.place_id })));
         setShowSuggestions(true);
+      } else if (json.status === 'ZERO_RESULTS') {
+        setPlacesStatusHint(null);
+        applyLocalFallbackSuggestions(text);
+      } else {
+        console.warn('Google Places status:', json.status, json.error_message);
+        setPlacesStatusHint('Using offline Kenya areas — or tap the map below to pin exact location.');
+        applyLocalFallbackSuggestions(text);
       }
     } catch (e) {
       console.warn('Autocomplete fetch error:', e);
+      setPlacesStatusHint('Using offline Kenya areas — or tap the map below to pin exact location.');
+      applyLocalFallbackSuggestions(text);
     } finally {
       setIsFetchingSuggestions(false);
     }
@@ -171,6 +249,9 @@ export const PostListingForm: React.FC<Props> = ({ onClose, onSubmit, initialDat
       const json = await res.json();
       const loc = json.result?.geometry?.location;
       if (loc) return { lat: loc.lat, lng: loc.lng };
+      if (json.status && json.status !== 'OK') {
+        console.warn('Place details status:', json.status, json.error_message);
+      }
     } catch (e) {
       console.warn('Place details error:', e);
     }
@@ -205,7 +286,7 @@ export const PostListingForm: React.FC<Props> = ({ onClose, onSubmit, initialDat
     } catch (e) {
       console.warn('Expo reverse geocode error:', e);
     }
-    return '';
+    return `${lat.toFixed(5)}, ${lng.toFixed(5)}`;
   };
 
   const handleLocationChange = (text: string) => {
@@ -219,23 +300,28 @@ export const PostListingForm: React.FC<Props> = ({ onClose, onSubmit, initialDat
     }
   };
 
-  const handleSelectSuggestion = async (item: { description: string; placeId: string }) => {
+  const handleSelectSuggestion = async (item: { description: string; placeId: string; lat?: number; lng?: number }) => {
     handleInputChange('location', item.description);
     setShowSuggestions(false);
     setSuggestions([]);
-    const coords = await fetchPlaceCoords(item.placeId);
+    const coords = item.lat != null && item.lng != null
+      ? { lat: item.lat, lng: item.lng }
+      : await fetchPlaceCoords(item.placeId);
     if (coords) {
+      const nextCoords = { latitude: coords.lat, longitude: coords.lng };
       setFormData(prev => ({
         ...prev,
         location: item.description,
-        coords: { latitude: coords.lat, longitude: coords.lng },
+        coords: nextCoords,
       }));
+      mapPickerRef.current?.animateToRegion({ ...nextCoords, latitudeDelta: 0.012, longitudeDelta: 0.012 }, 500);
     }
   };
 
   const handleMapTap = async (e: any) => {
     const { latitude, longitude } = e.nativeEvent.coordinate;
     setIsReverseGeocoding(true);
+    const previousLocation = formData.location;
     setFormData(prev => ({
       ...prev,
       coords: { latitude, longitude },
@@ -245,12 +331,75 @@ export const PostListingForm: React.FC<Props> = ({ onClose, onSubmit, initialDat
     setFormData(prev => ({
       ...prev,
       coords: { latitude, longitude },
-      location: name || prev.location,
+      location: name || previousLocation,
     }));
     setIsReverseGeocoding(false);
   };
 
-  const nextStep = () => setStep(s => Math.min(s + 1, 3));
+  const handleUseCurrentLocation = async () => {
+    setIsLocatingGps(true);
+    try {
+      const { status } = await Location.requestForegroundPermissionsAsync();
+      if (status !== 'granted') {
+        Alert.alert('Permission Required', 'Allow location access to pin your current position.');
+        return;
+      }
+      const pos = await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.Balanced });
+      const { latitude, longitude } = pos.coords;
+      mapPickerRef.current?.animateToRegion({ latitude, longitude, latitudeDelta: 0.01, longitudeDelta: 0.01 }, 500);
+      setIsReverseGeocoding(true);
+      const name = await getReverseGeocode(latitude, longitude);
+      setFormData(prev => ({
+        ...prev,
+        coords: { latitude, longitude },
+        location: name || prev.location,
+      }));
+    } catch {
+      Alert.alert('Location Error', 'Could not fetch current GPS location.');
+    } finally {
+      setIsLocatingGps(false);
+      setIsReverseGeocoding(false);
+    }
+  };
+
+  const validateStep = (targetStep: number): boolean => {
+    if (targetStep === 1) {
+      if (formData.title.trim().length < 3) {
+        Alert.alert('Missing Title', 'Please enter a descriptive property title (at least 3 characters).');
+        return false;
+      }
+      if (formData.location.trim().length < 2 || formData.location === 'Locating…') {
+        Alert.alert('Missing Location', 'Please search for a location or tap the map to pin your property.');
+        return false;
+      }
+      const parsedPrice = Number(formData.price);
+      if (!formData.price.trim() || isNaN(parsedPrice) || parsedPrice <= 0) {
+        Alert.alert('Invalid Price', 'Please enter a valid price greater than 0.');
+        return false;
+      }
+    }
+    if (targetStep === 2) {
+      const digits = formData.phone.replace(/\D/g, '');
+      if (digits.length < 9) {
+        Alert.alert('Valid Phone Required', 'Please enter a valid contact phone number (e.g. +254712345678).');
+        return false;
+      }
+      if (formData.description.trim().length < 10) {
+        Alert.alert('Description Needed', 'Please add a short description (at least 10 characters) for tenants.');
+        return false;
+      }
+      if (formData.images.length === 0) {
+        Alert.alert('Photos Required', 'Please upload at least 1 photo or video of your property.');
+        return false;
+      }
+    }
+    return true;
+  };
+
+  const nextStep = () => {
+    if (!validateStep(step)) return;
+    setStep(s => Math.min(s + 1, 3));
+  };
   const prevStep = () => setStep(s => Math.max(s - 1, 1));
 
   const handleInputChange = (key: string, value: any) => {
@@ -376,7 +525,7 @@ export const PostListingForm: React.FC<Props> = ({ onClose, onSubmit, initialDat
       )}
       <TouchableOpacity
         style={styles.continueBtnMinimal}
-        onPress={step === 3 ? () => onSubmit(formData) : nextStep}
+        onPress={step === 3 ? () => { if (validateStep(1) && validateStep(2)) onSubmit(formData); } : nextStep}
       >
         <Text variant="body" bold color={COLORS.white}>
           {step === 3 ? (initialData ? "🚀 Update Listing" : "🚀 Post Listing") : "Continue"}
@@ -428,32 +577,48 @@ export const PostListingForm: React.FC<Props> = ({ onClose, onSubmit, initialDat
             ))}
           </View>
         )}
+        {placesStatusHint && (
+          <Text variant="small" color={COLORS.warning} style={{ marginTop: 4 }}>
+            {placesStatusHint}
+          </Text>
+        )}
       </View>
 
       {/* ── Inline Map Picker ── */}
       <View style={[styles.mapPickerContainer, { height: isMapExpanded ? 420 : 200 }]}>
         <MapView
+          ref={mapPickerRef}
           provider={PROVIDER_GOOGLE}
           style={styles.mapPicker}
-          region={{
+          initialRegion={{
             latitude: formData.coords.latitude,
             longitude: formData.coords.longitude,
             latitudeDelta: 0.015,
             longitudeDelta: 0.015,
           }}
           onPress={handleMapTap}
-          onRegionChangeComplete={(region) => {
-            setFormData(prev => ({
-              ...prev,
-              coords: { latitude: region.latitude, longitude: region.longitude },
-            }));
-          }}
         >
           <Marker
             coordinate={formData.coords}
             pinColor={COLORS.brand}
           />
         </MapView>
+
+        {/* GPS locate button */}
+        <TouchableOpacity
+          style={[styles.mapExpandBtn, { right: 112 }]}
+          onPress={handleUseCurrentLocation}
+          disabled={isLocatingGps}
+        >
+          {isLocatingGps ? (
+            <ActivityIndicator size="small" color={COLORS.white} />
+          ) : (
+            <Ionicons name="locate" size={16} color={COLORS.white} />
+          )}
+          <Text style={{ color: COLORS.white, fontSize: 11, marginLeft: 4, fontWeight: '600' }}>
+            GPS
+          </Text>
+        </TouchableOpacity>
 
         {/* Expand / Collapse button */}
         <TouchableOpacity
@@ -499,7 +664,7 @@ export const PostListingForm: React.FC<Props> = ({ onClose, onSubmit, initialDat
             style={[styles.input, { flex: 1.5, paddingHorizontal: 4, justifyContent: 'center', backgroundColor: formData.listing_purpose === 'offplan' ? '#D97706' : COLORS.background }]}
             onPress={() => handleInputChange('listing_purpose', 'offplan')}
           >
-            <Text bold color={formData.listing_purpose === 'offplan' ? COLORS.white : COLORS.text} style={{ textAlign: 'center', fontSize: 12 }}>🏗️ Under Dev</Text>
+            <Text bold color={formData.listing_purpose === 'offplan' ? COLORS.white : COLORS.text} style={{ textAlign: 'center', fontSize: 12 }}>Upcoming</Text>
           </TouchableOpacity>
         </View>
       </View>
@@ -507,7 +672,7 @@ export const PostListingForm: React.FC<Props> = ({ onClose, onSubmit, initialDat
       {formData.listing_purpose === 'offplan' && (
         <View style={{ marginTop: SPACING.md, backgroundColor: '#FFFBEB', padding: SPACING.md, borderRadius: RADIUS.md, borderWidth: 1, borderColor: '#FCD34D' }}>
           <Text variant="small" bold color="#92400E" style={{ marginBottom: SPACING.sm }}>
-            🏗️ Under Development Details
+            Upcoming Property Details
           </Text>
           <View style={styles.row}>
             <View style={{ flex: 1, marginRight: SPACING.sm }}>
@@ -667,7 +832,7 @@ export const PostListingForm: React.FC<Props> = ({ onClose, onSubmit, initialDat
         </View>
       </View>
 
-      <InputLabel label="Contact Phone Number (WhatsApp connect)" />
+      <InputLabel label="Contact Phone Number (Account Verification)" />
       <TextInput
         style={styles.input}
         placeholder="e.g. +254712345678"
@@ -925,7 +1090,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    color: COLORS.white,
+    color: COLORS.text,
     borderWidth: 1,
     borderColor: COLORS.border,
     fontSize: 14,
@@ -951,7 +1116,7 @@ const styles = StyleSheet.create({
     flex: 1,
     height: '100%',
     paddingHorizontal: SPACING.sm,
-    color: '#FFF',
+    color: COLORS.text,
     fontSize: 14,
   },
   mapPickerContainer: {
@@ -1081,7 +1246,7 @@ const styles = StyleSheet.create({
     elevation: 3,
   },
   previewImage: {
-    width: 360,
+    width: SCREEN.width - SPACING.lg * 2 - SPACING.sm * 2,
     height: 200,
   },
   previewImagePlaceholder: {

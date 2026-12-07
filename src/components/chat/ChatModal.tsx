@@ -16,7 +16,8 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
-import { COLORS, RADIUS, SPACING } from '../../constants/theme';
+import { RADIUS, SPACING } from '../../constants/theme';
+import { useTheme } from '../../hooks/useTheme';
 import { Text } from '../ui/Typography';
 import { supabase } from '../../lib/supabase';
 import { useAuth } from '../../context/AuthContext';
@@ -75,6 +76,7 @@ export const ChatModal: React.FC<ChatModalProps> = ({
   recipientAvatar,
 }) => {
   const { user } = useAuth();
+  const { colors, isDark } = useTheme();
   const { showToast } = useToast();
   const [messages, setMessages] = useState<Message[]>([]);
   const [inputText, setInputText] = useState('');
@@ -257,6 +259,20 @@ export const ChatModal: React.FC<ChatModalProps> = ({
         })
         .eq('id', conversationId);
 
+      // 3. Trigger push notification for the recipient (best-effort)
+      const senderName = user.user_metadata?.name || user.email?.split('@')[0] || 'New Message';
+      supabase.functions
+        .invoke('send-message-notification', {
+          body: {
+            conversationId,
+            recipientId,
+            senderName,
+            messageText,
+            listingTitle,
+          },
+        })
+        .catch(() => {});
+
     } catch (err: any) {
       console.error('Supabase message send failed:', err.message);
       setMessages((prev) => prev.filter((m) => m.id !== tempId));
@@ -294,55 +310,55 @@ export const ChatModal: React.FC<ChatModalProps> = ({
 
   return (
     <Modal visible={visible} animationType="slide" transparent={false} onRequestClose={onClose}>
-      <SafeAreaView style={styles.container} edges={['top', 'left', 'right']}>
+      <SafeAreaView style={[styles.container, { backgroundColor: colors.background }]} edges={['top', 'left', 'right']}>
         
         {/* Elegant "Message Sent" Top Notification Banner */}
         <Animated.View style={[
           styles.notificationBanner,
           { transform: [{ translateY: notificationAnim }] }
         ]}>
-          <Ionicons name="checkmark-circle" size={18} color={COLORS.white} />
-          <Text variant="small" bold color={COLORS.white} style={{ marginLeft: 6 }}>
+          <Ionicons name="checkmark-circle" size={18} color="#FFFFFF" />
+          <Text variant="small" bold color="#FFFFFF" style={{ marginLeft: 6 }}>
             Message Sent Successfully
           </Text>
         </Animated.View>
 
         {/* Modal Header */}
-        <View style={styles.header}>
+        <View style={[styles.header, { backgroundColor: colors.background, borderBottomColor: colors.hairline }]}>
           <TouchableOpacity onPress={onClose} style={styles.backButton}>
-            <Ionicons name="arrow-back" size={24} color={COLORS.text} />
+            <Ionicons name="arrow-back" size={24} color={colors.text} />
           </TouchableOpacity>
           
           <View style={styles.recipientInfo}>
-            <View style={[styles.avatarCircle, { backgroundColor: getAvatarBgColor(recipientName) }]}>
+            <View style={[styles.avatarCircle, { backgroundColor: colors.accent }]}>
               <Text style={styles.avatarInitials}>{getInitials(recipientName)}</Text>
             </View>
             <View>
-              <Text variant="body" bold>{recipientName}</Text>
-              <Text variant="caption" color={COLORS.secondaryText}>Online</Text>
+              <Text variant="body" bold color={colors.text}>{recipientName}</Text>
+              <Text variant="caption" color={colors.mutedText}>Online</Text>
             </View>
           </View>
         </View>
 
         {/* Mini Property Summary Header Card */}
-        <View style={styles.propertySummary}>
+        <View style={[styles.propertySummary, { backgroundColor: colors.surface, borderColor: colors.hairline }]}>
           <Image source={{ uri: listingImage }} style={styles.propertyThumb} />
           <View style={{ flex: 1 }}>
-            <Text variant="body" bold numberOfLines={1}>{listingTitle}</Text>
-            <Text variant="small" bold style={{ color: COLORS.brand }}>
+            <Text variant="body" bold color={colors.text} numberOfLines={1}>{listingTitle}</Text>
+            <Text variant="small" bold style={{ color: colors.accent }}>
               KSh {listingPrice.toLocaleString()}/mo
             </Text>
           </View>
-          <View style={styles.propertyBadge}>
-            <Text variant="small" bold style={{ color: COLORS.brand, fontSize: 10 }}>Inquiry</Text>
+          <View style={[styles.propertyBadge, { backgroundColor: colors.accentLight }]}>
+            <Text variant="small" bold style={{ color: colors.accent, fontSize: 10 }}>Inquiry</Text>
           </View>
         </View>
 
         {/* Messages Body */}
         {isLoading ? (
-          <View style={styles.loadingContainer}>
-            <ActivityIndicator size="large" color={COLORS.brand} />
-            <Text variant="body" color={COLORS.secondaryText} style={{ marginTop: SPACING.md }}>
+          <View style={[styles.loadingContainer, { backgroundColor: colors.background }]}>
+            <ActivityIndicator size="large" color={colors.accent} />
+            <Text variant="body" color={colors.mutedText} style={{ marginTop: SPACING.md }}>
               Connecting securely...
             </Text>
           </View>
@@ -359,15 +375,16 @@ export const ChatModal: React.FC<ChatModalProps> = ({
                 <View style={[styles.messageRow, isMe ? styles.rowRight : styles.rowLeft]}>
                   <View style={[
                     styles.messageBubble,
-                    isMe ? styles.bubbleMe : styles.bubbleThem
+                    isMe
+                      ? [styles.bubbleMe, { backgroundColor: colors.accent }]
+                      : [styles.bubbleThem, { backgroundColor: colors.surface, borderColor: colors.hairline, borderWidth: 1 }]
                   ]}>
-                    {/* Sent: Dark Chocolate on Orange | Received: White on Accent Chocolate */}
-                    <Text variant="body" style={{ color: isMe ? '#0a0501' : '#FFFFFF', lineHeight: 20 }}>
+                    <Text variant="body" style={{ color: isMe ? '#FFFFFF' : colors.text, lineHeight: 20 }}>
                       {item.text}
                     </Text>
                     <Text style={[
                       styles.timestamp,
-                      { color: isMe ? 'rgba(24, 14, 9, 0.6)' : 'rgba(255,255,255,0.6)' }
+                      { color: isMe ? 'rgba(255, 255, 255, 0.7)' : colors.mutedText }
                     ]}>
                       {formatTime(item.created_at)}
                     </Text>
@@ -383,21 +400,21 @@ export const ChatModal: React.FC<ChatModalProps> = ({
           behavior={Platform.OS === 'ios' ? 'padding' : 'padding'}
           keyboardVerticalOffset={Platform.OS === 'ios' ? 8 : 0}
         >
-          <View style={styles.footer}>
+          <View style={[styles.footer, { backgroundColor: colors.background }]}>
             <TextInput
-              style={styles.input}
+              style={[styles.input, { backgroundColor: colors.surface, borderColor: colors.hairline, color: colors.text }]}
               placeholder="Type your message..."
               value={inputText}
               onChangeText={setInputText}
               multiline
-              placeholderTextColor={COLORS.secondaryText}
+              placeholderTextColor={colors.mutedText}
             />
             <TouchableOpacity 
-              style={[styles.sendButton, !inputText.trim() && styles.sendButtonDisabled]}
+              style={[styles.sendButton, { backgroundColor: colors.accent }, !inputText.trim() && styles.sendButtonDisabled]}
               onPress={handleSendMessage}
               disabled={!inputText.trim()}
             >
-              <Ionicons name="paper-plane" size={20} color={COLORS.white} />
+              <Ionicons name="paper-plane" size={20} color="#FFFFFF" />
             </TouchableOpacity>
           </View>
         </KeyboardAvoidingView>
@@ -410,14 +427,13 @@ export const ChatModal: React.FC<ChatModalProps> = ({
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: COLORS.background,
   },
   notificationBanner: {
     position: 'absolute',
     top: 0,
     left: 20,
     right: 20,
-    backgroundColor: '#43A047', // Gorgeous high-end green!
+    backgroundColor: '#43A047',
     borderRadius: RADIUS.md,
     flexDirection: 'row',
     alignItems: 'center',
@@ -428,7 +444,7 @@ const styles = StyleSheet.create({
     shadowOpacity: 0.15,
     shadowRadius: 8,
     elevation: 6,
-    zIndex: 999, // Floating on very top!
+    zIndex: 999,
   },
   header: {
     flexDirection: 'row',
@@ -436,8 +452,6 @@ const styles = StyleSheet.create({
     paddingHorizontal: SPACING.lg,
     paddingVertical: SPACING.sm,
     borderBottomWidth: 1,
-    borderBottomColor: COLORS.border, // Dark chocolate border!
-    backgroundColor: COLORS.background,
   },
   backButton: {
     padding: 4,
@@ -470,13 +484,11 @@ const styles = StyleSheet.create({
   propertySummary: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: COLORS.card, // Deep dark chocolate!
     marginHorizontal: SPACING.lg,
     marginTop: SPACING.md,
     padding: 8,
     borderRadius: RADIUS.md,
     borderWidth: 1,
-    borderColor: COLORS.border,
     gap: 8,
   },
   propertyThumb: {
@@ -485,7 +497,6 @@ const styles = StyleSheet.create({
     borderRadius: RADIUS.sm,
   },
   propertyBadge: {
-    backgroundColor: 'rgba(255, 111, 0, 0.15)', // Dark translucent orange badge!
     paddingHorizontal: 8,
     paddingVertical: 3,
     borderRadius: RADIUS.sm,
@@ -522,14 +533,11 @@ const styles = StyleSheet.create({
     elevation: 1,
   },
   bubbleMe: {
-    backgroundColor: COLORS.brand, // Neon Glowing brand orange!
     borderBottomRightRadius: 4,
   },
   bubbleThem: {
-    backgroundColor: COLORS.accent, // Sleek accent chocolate bubble background!
     borderBottomLeftRadius: 4,
     borderWidth: 1,
-    borderColor: COLORS.border,
   },
   timestamp: {
     fontSize: 9,
@@ -540,7 +548,6 @@ const styles = StyleSheet.create({
   footer: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: COLORS.background,
     paddingHorizontal: SPACING.md,
     paddingVertical: SPACING.sm,
     gap: 10,
@@ -549,30 +556,24 @@ const styles = StyleSheet.create({
     flex: 1,
     minHeight: 50,
     maxHeight: 125,
-    backgroundColor: COLORS.surface || '#fff',
     borderRadius: 25,
     paddingHorizontal: 18,
     paddingVertical: 12,
     fontSize: 16,
-    color: COLORS.text,
     borderWidth: 1,
-    borderColor: COLORS.border,
   },
   sendButton: {
     width: 50,
     height: 50,
     borderRadius: 25,
-    backgroundColor: COLORS.brand,
     alignItems: 'center',
     justifyContent: 'center',
-    shadowColor: COLORS.brand,
     shadowOffset: { width: 0, height: 2 },
     shadowOpacity: 0.2,
     shadowRadius: 4,
     elevation: 2,
   },
   sendButtonDisabled: {
-    backgroundColor: COLORS.border,
     shadowOpacity: 0,
     elevation: 0,
   },

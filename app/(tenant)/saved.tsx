@@ -73,6 +73,14 @@ export default function TenantSavedScreen() {
         status: d.available !== false ? 'Available' : 'Taken',
         available: d.available ?? true,
         landlordId: d.landlord_id,
+        phone: d.phone ?? '',
+        latitude: d.latitude != null ? Number(d.latitude) : undefined,
+        longitude: d.longitude != null ? Number(d.longitude) : undefined,
+        listing_purpose: d.listing_purpose,
+        completionDate: d.completion_date ?? undefined,
+        developerName: d.developer_name ?? undefined,
+        unitsTotal: d.units_total ?? undefined,
+        unitsAvailable: d.units_available ?? undefined,
       }));
 
       setSavedListings(mapped);
@@ -97,31 +105,6 @@ export default function TenantSavedScreen() {
       showToast('Failed to save property', 'error');
     }
   };
-
-  if (!user) {
-    return (
-      <SafeAreaView style={[styles.container, { backgroundColor: colors.background }]}>
-        <View style={styles.header}>
-          <View style={{ flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: SPACING.sm }}>
-            <Text variant="h1" bold color={colors.text} style={{ textAlign: 'center' }}>Saved ❤️</Text>
-          </View>
-        </View>
-        <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', padding: SPACING.xl, paddingBottom: 120 }}>
-          <Ionicons name="heart-outline" size={80} color={colors.hairline} />
-          <Text variant="h3" color={colors.text} style={{ marginTop: SPACING.md }}>Sign in Required</Text>
-          <Text variant="body" color={colors.mutedText} style={{ marginTop: SPACING.sm, textAlign: 'center', marginBottom: SPACING.lg }}>
-            You need an account to save properties and view them later.
-          </Text>
-          <TouchableOpacity 
-            style={{ backgroundColor: colors.accent, paddingHorizontal: SPACING.lg, paddingVertical: SPACING.sm, borderRadius: RADIUS.md, width: '100%', alignItems: 'center' }}
-            onPress={() => router.push('/(auth)/sign-in')}
-          >
-            <Text variant="body" bold color={colors.white}>Sign In</Text>
-          </TouchableOpacity>
-        </View>
-      </SafeAreaView>
-    );
-  }
 
   return (
     <SafeAreaView style={[styles.container, { backgroundColor: colors.background }]}>
@@ -166,6 +149,17 @@ export default function TenantSavedScreen() {
           onClose={() => setSelected(null)}
           onToggleSave={handleToggleSave}
           onOpenChat={() => {
+            if (!user) {
+              require('react-native').Alert.alert(
+                'Sign In to Message',
+                'Sign in or create a free account to message the landlord directly in the app.',
+                [
+                  { text: 'Cancel', style: 'cancel' },
+                  { text: 'Sign In', onPress: () => { setSelected(null); router.push('/(auth)/sign-in'); } },
+                ]
+              );
+              return;
+            }
             const item = selected;
             setSelected(null);
             setTimeout(() => {

@@ -78,10 +78,17 @@ const ONBOARDING_SLIDES = [
   },
 ];
 
+import { useAuth } from '../../src/context/AuthContext';
+
 export default function WelcomeScreen() {
   const router = useRouter();
+  const { user } = useAuth();
   const [activeIndex, setActiveIndex] = useState(0);
   const flatListRef = useRef<FlatList>(null);
+
+  if (user) {
+    return null;
+  }
 
   const handleNext = () => {
     if (activeIndex < ONBOARDING_SLIDES.length - 1) {

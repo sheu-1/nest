@@ -21,6 +21,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { Listing } from '../../types';
 import { COLORS, RADIUS, SPACING } from '../../constants/theme';
+import { useTheme } from '../../hooks/useTheme';
 import { Text } from '../ui/Typography';
 import { Badge } from '../ui/Badge';
 import { Button } from '../ui/Button';
@@ -28,6 +29,8 @@ import { supabase } from '../../lib/supabase';
 import { useAuth } from '../../context/AuthContext';
 import { formatFriendlyLocation } from './ListingCard';
 import { useVideoPlayer, VideoView } from 'expo-video';
+import { VerifiedCheckmark } from '../ui/VerificationBadge';
+import { useLandlordFollow } from '../../hooks/useLandlordFollow';
 
 export const isVideoUri = (uri: string) => {
   if (!uri) return false;
@@ -75,6 +78,9 @@ export const ListingDetailModal: React.FC<Props> = ({
   onOpenChat
 }) => {
   const { user } = useAuth();
+  const { colors, isDark } = useTheme();
+  const landlordTargetId = listing?.landlord?.id || listing?.landlordId;
+  const { followerCount, isFollowing, isToggling: isFollowToggling, toggleFollow } = useLandlordFollow(landlordTargetId, onClose);
   const [reviews, setReviews] = useState<any[]>([]);
   const [isLoadingReviews, setIsLoadingReviews] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -144,16 +150,9 @@ export const ListingDetailModal: React.FC<Props> = ({
   };
 
   const handleOpenDirections = () => {
-    if (!user) { require('expo-router').router.push('/(auth)/sign-in'); onClose(); return; }
     setShowDirectionsModal(true);
     getUserLocation();
   };
-
-  // Fallback mock reviews
-  const mockReviews = [
-    { id: 'mock-1', tenant_name: 'John Doe', rating: 5, comment: 'Excellent landlord! Very responsive and maintains the property perfectly.', created_at: new Date(Date.now() - 86400000 * 3).toISOString() },
-    { id: 'mock-2', tenant_name: 'Sarah Smith', rating: 4, comment: 'Good experience living here. Highly recommend this property.', created_at: new Date(Date.now() - 86400000 * 12).toISOString() }
-  ];
 
   const loadReviews = useCallback(async () => {
     if (!listing) return;
@@ -166,15 +165,13 @@ export const ListingDetailModal: React.FC<Props> = ({
         .order('created_at', { ascending: false });
 
       if (error) {
-        console.warn('Reviews table fetch error, using mocks:', error.message);
-        setReviews(mockReviews);
-      } else if (data && data.length > 0) {
-        setReviews(data);
+        console.warn('Reviews table fetch error:', error.message);
+        setReviews([]);
       } else {
-        setReviews(mockReviews);
+        setReviews(data || []);
       }
     } catch (e) {
-      setReviews(mockReviews);
+      setReviews([]);
     } finally {
       setIsLoadingReviews(false);
     }
@@ -249,27 +246,6 @@ export const ListingDetailModal: React.FC<Props> = ({
     }
   };
 
-  const handleWhatsAppConnect = () => {
-    if (!user) { require('expo-router').router.push('/(auth)/sign-in'); onClose(); return; }
-    if (!listing) return;
-    let rawPhone = listing.phone || (listing.landlord as any)?.phone || '0700000000';
-    let cleanPhone = rawPhone.replace(/\D/g, '');
-    if (cleanPhone.startsWith('0')) {
-      cleanPhone = '254' + cleanPhone.substring(1);
-    } else if (cleanPhone.length === 9) {
-      cleanPhone = '254' + cleanPhone;
-    } else if (!cleanPhone.startsWith('254')) {
-      cleanPhone = '254' + cleanPhone;
-    }
-    if (cleanPhone === '254') cleanPhone = '254700000000';
-    
-    const message = `Hi, I'm interested in your property: ${listing.title}`;
-    const url = `whatsapp://send?phone=${cleanPhone}&text=${encodeURIComponent(message)}`;
-    require('expo-linking').openURL(url).catch(() => {
-      Alert.alert('Error', 'WhatsApp is not installed or cannot be opened.');
-    });
-  };
-
   if (!listing) return null;
 
   // Calculate dynamic rating and count
@@ -286,7 +262,7 @@ export const ListingDetailModal: React.FC<Props> = ({
       presentationStyle="pageSheet"
       onRequestClose={onClose}
     >
-      <View style={styles.container}>
+      <View style={[styles.container, { backgroundColor: colors.background }]}>
         <ScrollView bounces={false} showsVerticalScrollIndicator={false}>
           <View style={styles.imageContainer}>
             <View>
@@ -323,21 +299,21 @@ export const ListingDetailModal: React.FC<Props> = ({
             <SafeAreaView style={styles.overlay} pointerEvents="box-none">
 
               <View style={styles.headerButtons}>
-                <TouchableOpacity style={styles.circleButton} onPress={onClose}>
-                  <Ionicons name="close" size={24} color={COLORS.text} />
+                <TouchableOpacity style={[styles.circleButton, { backgroundColor: colors.surface }]} onPress={onClose}>
+                  <Ionicons name="close" size={24} color={colors.text} />
                 </TouchableOpacity>
                 <View style={{ flexDirection: 'row', gap: SPACING.sm }}>
-                  <TouchableOpacity style={styles.circleButton} onPress={handleShare}>
-                    <Ionicons name="share-outline" size={24} color={COLORS.text} />
+                  <TouchableOpacity style={[styles.circleButton, { backgroundColor: colors.surface }]} onPress={handleShare}>
+                    <Ionicons name="share-outline" size={24} color={colors.text} />
                   </TouchableOpacity>
                   <TouchableOpacity 
-                    style={styles.circleButton} 
+                    style={[styles.circleButton, { backgroundColor: colors.surface }]} 
                     onPress={() => onToggleSave?.(listing.id)}
                   >
                     <Ionicons 
                       name={listing.isSaved ? "heart" : "heart-outline"} 
                       size={24} 
-                      color={listing.isSaved ? COLORS.brand : COLORS.text} 
+                      color={listing.isSaved ? colors.saved : colors.text} 
                     />
                   </TouchableOpacity>
                 </View>
@@ -345,29 +321,69 @@ export const ListingDetailModal: React.FC<Props> = ({
             </SafeAreaView>
           </View>
 
-          <View style={styles.content}>
+          <View style={[styles.content, { backgroundColor: colors.background }]}>
             <View style={styles.badgeRow}>
               <Badge label={listing.type} variant="info" />
+              {listing.listing_purpose === 'offplan' && (
+                <View style={{ backgroundColor: '#FEF3C7', paddingHorizontal: 10, paddingVertical: 4, borderRadius: RADIUS.sm, borderWidth: 1, borderColor: '#F59E0B' }}>
+                  <Text style={{ color: '#B45309', fontSize: 12, fontWeight: '700' }}>Upcoming</Text>
+                </View>
+              )}
               {listing.isVerified && <Badge label="Verified" variant="success" />}
               <Badge label={listing.status} variant="warning" />
             </View>
 
             <View style={styles.titleRow}>
-              <View style={{ flex: 1 }}>
-                <Text variant="h1">{listing.title}</Text>
+              <View style={{ flex: 1, minWidth: 180 }}>
+                <Text variant="h1" color={colors.text}>{listing.title}</Text>
                 <View style={styles.locationRow}>
-                  <Ionicons name="location-outline" size={16} color={COLORS.secondaryText} />
-                  <Text variant="body" color={COLORS.secondaryText} style={{ marginLeft: 4 }}>
+                  <Ionicons name="location-outline" size={16} color={colors.mutedText} />
+                  <Text variant="body" color={colors.mutedText} style={{ marginLeft: 4 }}>
                     {formatFriendlyLocation(listing.location)}
                   </Text>
                 </View>
               </View>
-              <Text variant="h1" color={COLORS.brand}>
-                KSh {listing.price.toLocaleString()}{listing.listing_purpose === 'sale' ? '' : ' / mo'}
+              <Text variant="h1" color={colors.brand}>
+                {listing.listing_purpose === 'offplan'
+                  ? `From KSh ${listing.price.toLocaleString()}`
+                  : `KSh ${listing.price.toLocaleString()}${listing.listing_purpose === 'sale' ? '' : ' / mo'}`}
               </Text>
             </View>
 
-            <View style={styles.divider} />
+            {listing.listing_purpose === 'offplan' && (
+              <View style={styles.upcomingCard}>
+                <View style={{ flexDirection: 'row', alignItems: 'center', marginBottom: SPACING.xs }}>
+                  <Ionicons name="time-outline" size={20} color="#D97706" style={{ marginRight: 6 }} />
+                  <Text variant="h3" color="#B45309">Upcoming Property Details</Text>
+                </View>
+                {listing.developerName ? (
+                  <Text variant="body" color={colors.text} style={{ marginTop: 4 }}>
+                    <Text bold>Developer: </Text>{listing.developerName}
+                  </Text>
+                ) : null}
+                {listing.completionDate ? (
+                  <Text variant="body" color={colors.text} style={{ marginTop: 4 }}>
+                    <Text bold>Expected Completion: </Text>{listing.completionDate}
+                  </Text>
+                ) : null}
+                {(listing.unitsTotal || listing.unitsAvailable) ? (
+                  <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10, marginTop: 8 }}>
+                    {listing.unitsTotal ? (
+                      <View style={styles.unitChip}>
+                        <Text variant="small" bold color="#92400E">Total: {listing.unitsTotal} Units</Text>
+                      </View>
+                    ) : null}
+                    {listing.unitsAvailable ? (
+                      <View style={[styles.unitChip, { backgroundColor: '#D1FAE5', borderColor: '#10B981' }]}>
+                        <Text variant="small" bold color="#065F46">Available: {listing.unitsAvailable} Units</Text>
+                      </View>
+                    ) : null}
+                  </View>
+                ) : null}
+              </View>
+            )}
+
+            <View style={[styles.divider, { backgroundColor: colors.hairline }]} />
 
             <View style={styles.section}>
               <Text variant="h2" style={{ marginBottom: SPACING.sm }}>Description</Text>
@@ -407,8 +423,8 @@ export const ListingDetailModal: React.FC<Props> = ({
                   provider={PROVIDER_GOOGLE}
                   style={styles.miniMap}
                   initialRegion={{
-                    latitude: listing.latitude ?? (-1.2921 + (listing.id.length % 10) / 1000),
-                    longitude: listing.longitude ?? (36.8219 + (listing.id.length % 8) / 1000),
+                    latitude: destLat,
+                    longitude: destLng,
                     latitudeDelta: 0.01,
                     longitudeDelta: 0.01,
                   }}
@@ -419,8 +435,8 @@ export const ListingDetailModal: React.FC<Props> = ({
                 >
                   <Marker 
                     coordinate={{
-                      latitude: listing.latitude ?? (-1.2921 + (listing.id.length % 10) / 1000),
-                      longitude: listing.longitude ?? (36.8219 + (listing.id.length % 8) / 1000),
+                      latitude: destLat,
+                      longitude: destLng,
                     }}
                     pinColor={COLORS.brand}
                   />
@@ -435,58 +451,66 @@ export const ListingDetailModal: React.FC<Props> = ({
             </View>
 
 
-            <View style={styles.landlordCard}>
+            <View style={[styles.landlordCard, { backgroundColor: colors.surface, borderColor: colors.hairline }]}>
               <Image source={{ uri: listing.landlord.avatar }} style={styles.landlordAvatar} />
               <View style={{ flex: 1 }}>
-                <Text variant="h3">{listing.landlord.name}</Text>
+                <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+                  <Text variant="h3" color={colors.text}>{listing.landlord.name}</Text>
+                  {listing.isVerified && <VerifiedCheckmark size={17} />}
+                </View>
                 <View style={styles.ratingRow}>
                   <Ionicons name="star" size={14} color="#FFD700" />
-                  <Text variant="small" bold style={{ marginLeft: 4 }}>
+                  <Text variant="small" bold color={colors.text} style={{ marginLeft: 4 }}>
                     {averageRating}
                   </Text>
-                  <Text variant="small" color={COLORS.secondaryText} style={{ marginLeft: 4 }}>
+                  <Text variant="small" color={colors.mutedText} style={{ marginLeft: 4 }}>
                     ({totalRatingsCount} {totalRatingsCount === 1 ? 'review' : 'reviews'})
                   </Text>
+                  <Text variant="small" color={colors.mutedText} style={{ marginLeft: 8 }}>
+                    · {followerCount} {followerCount === 1 ? 'follower' : 'followers'}
+                  </Text>
                 </View>
-                {listing.phone ? (
-                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4, marginTop: 4 }}>
-                    <Ionicons name="call" size={12} color={COLORS.secondaryText} />
-                    <Text variant="small" color={COLORS.secondaryText}>{listing.phone}</Text>
-                  </View>
-                ) : null}
               </View>
-              <TouchableOpacity 
-                style={styles.chatButton}
-                onPress={() => {
-                  if (!user) { require('expo-router').router.push('/(auth)/sign-in'); onClose(); return; }
-                  onOpenChat?.(listing.id);
-                }}
-              >
-                <Ionicons name="chatbubble-ellipses-outline" size={24} color={COLORS.brand} />
-              </TouchableOpacity>
+              {user?.id !== landlordTargetId && (
+                <TouchableOpacity
+                  style={[
+                    styles.followButton,
+                    isFollowing
+                      ? { backgroundColor: colors.accentLight, borderColor: colors.accent }
+                      : { backgroundColor: colors.accent, borderColor: colors.accent },
+                  ]}
+                  onPress={toggleFollow}
+                  disabled={isFollowToggling}
+                >
+                  <Ionicons
+                    name={isFollowing ? 'checkmark' : 'person-add-outline'}
+                    size={14}
+                    color={isFollowing ? colors.accent : '#FFFFFF'}
+                    style={{ marginRight: 4 }}
+                  />
+                  <Text variant="small" bold style={{ color: isFollowing ? colors.accent : '#FFFFFF' }}>
+                    {isFollowing ? 'Following' : 'Follow'}
+                  </Text>
+                </TouchableOpacity>
+              )}
             </View>
 
-            <TouchableOpacity 
-              style={styles.whatsappButtonInline}
-              onPress={handleWhatsAppConnect}
+            <TouchableOpacity
+              style={[styles.inAppChatButtonInline, { backgroundColor: colors.accent, shadowColor: colors.accent }]}
+              onPress={() => onOpenChat?.(listing.id)}
             >
-              <Ionicons name="logo-whatsapp" size={20} color={COLORS.white} style={{ marginRight: 8 }} />
-              <Text variant="body" bold color={COLORS.white}>Contact on WhatsApp</Text>
+              <Ionicons name="chatbubble-ellipses" size={20} color={COLORS.white} style={{ marginRight: 8 }} />
+              <Text variant="body" bold color={COLORS.white}>Message Landlord In-App</Text>
             </TouchableOpacity>
-            <View style={{ alignItems: 'center', marginTop: SPACING.sm }}>
-              <Text variant="small" color={COLORS.secondaryText}>
-                Phone: {listing.phone || (listing.landlord as any)?.phone || 'Number not provided'}
-              </Text>
-            </View>
 
             {/* Landlord Reviews & Ratings Section */}
             <View style={{ marginTop: SPACING.lg, paddingBottom: SPACING.md }}>
-              <Text variant="h2" style={{ marginBottom: SPACING.md }}>Landlord Reviews 💬</Text>
+              <Text variant="h2" color={colors.text} style={{ marginBottom: SPACING.md }}>Landlord Reviews 💬</Text>
               
               {/* Add review form */}
               {user?.user_metadata?.role !== 'landlord' && (
-                <View style={styles.addReviewBox}>
-                  <Text variant="body" bold style={{ marginBottom: SPACING.xs }}>Leave a Review</Text>
+                <View style={[styles.addReviewBox, { backgroundColor: colors.surface, borderColor: colors.hairline }]}>
+                  <Text variant="body" bold color={colors.text} style={{ marginBottom: SPACING.xs }}>Leave a Review</Text>
                   <View style={{ flexDirection: 'row', gap: 8, marginBottom: SPACING.sm }}>
                     {[1, 2, 3, 4, 5].map((star) => (
                       <TouchableOpacity key={star} onPress={() => setUserRating(star)}>
@@ -499,22 +523,23 @@ export const ListingDetailModal: React.FC<Props> = ({
                     ))}
                   </View>
                   <TextInput
-                    style={styles.reviewInput}
+                    style={[styles.reviewInput, { backgroundColor: colors.surfaceAlt, borderColor: colors.hairline, color: colors.text }]}
                     placeholder="Tell others about your experience with this landlord..."
+                    placeholderTextColor={colors.mutedText}
                     value={reviewComment}
                     onChangeText={setReviewComment}
                     multiline
                     numberOfLines={3}
                   />
                   <TouchableOpacity 
-                    style={styles.submitReviewBtn} 
+                    style={[styles.submitReviewBtn, { backgroundColor: colors.accent }]} 
                     onPress={handleSubmitReview}
                     disabled={isSubmitting}
                   >
                     {isSubmitting ? (
-                      <ActivityIndicator size="small" color={COLORS.background} />
+                      <ActivityIndicator size="small" color="#FFFFFF" />
                     ) : (
-                      <Text variant="body" bold color={COLORS.background}>Submit Review</Text>
+                      <Text variant="body" bold color="#FFFFFF">Submit Review</Text>
                     )}
                   </TouchableOpacity>
                 </View>
@@ -522,36 +547,36 @@ export const ListingDetailModal: React.FC<Props> = ({
 
               {/* Reviews List */}
               {isLoadingReviews ? (
-                <ActivityIndicator size="small" color={COLORS.brand} style={{ marginVertical: SPACING.md }} />
+                <ActivityIndicator size="small" color={colors.accent} style={{ marginVertical: SPACING.md }} />
               ) : (
                 <View style={{ marginTop: SPACING.md, gap: SPACING.md }}>
                   {reviews.map((rev) => (
-                    <View key={rev.id} style={styles.reviewCard}>
+                    <View key={rev.id} style={[styles.reviewCard, { backgroundColor: colors.surface, borderColor: colors.hairline }]}>
                       <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
-                        <Text variant="body" bold>{rev.tenant_name ?? 'Anonymous Tenant'}</Text>
+                        <Text variant="body" bold color={colors.text}>{rev.tenant_name ?? 'Anonymous Tenant'}</Text>
                         <View style={{ flexDirection: 'row', gap: 2 }}>
                           {[1, 2, 3, 4, 5].map((star) => (
                             <Ionicons 
                               key={star} 
                               name="star" 
                               size={12} 
-                              color={star <= rev.rating ? "#FFD700" : COLORS.border} 
+                              color={star <= rev.rating ? "#FFD700" : colors.hairline} 
                             />
                           ))}
                         </View>
                       </View>
-                      <Text variant="caption" color={COLORS.secondaryText} style={{ marginTop: 2 }}>
+                      <Text variant="caption" color={colors.mutedText} style={{ marginTop: 2 }}>
                         {new Date(rev.created_at).toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' })}
                       </Text>
                       {rev.comment ? (
-                        <Text variant="body" color={COLORS.text} style={{ marginTop: SPACING.xs, lineHeight: 20 }}>
+                        <Text variant="body" color={colors.text} style={{ marginTop: SPACING.xs, lineHeight: 20 }}>
                           {rev.comment}
                         </Text>
                       ) : null}
                     </View>
                   ))}
                   {reviews.length === 0 && (
-                    <Text variant="body" color={COLORS.secondaryText} style={{ fontStyle: 'italic', textAlign: 'center', marginVertical: SPACING.md }}>
+                    <Text variant="body" color={colors.mutedText} style={{ fontStyle: 'italic', textAlign: 'center', marginVertical: SPACING.md }}>
                       No reviews yet. Be the first to rate!
                     </Text>
                   )}
@@ -571,31 +596,31 @@ export const ListingDetailModal: React.FC<Props> = ({
       presentationStyle="pageSheet"
       onRequestClose={() => setShowDirectionsModal(false)}
     >
-      <View style={styles.dirModal}>
+      <View style={[styles.dirModal, { backgroundColor: colors.background }]}>
         {/* Header */}
-        <View style={styles.dirHeader}>
-          <Text variant="h2" bold style={{ color: COLORS.brand }}>Get Directions</Text>
-          <TouchableOpacity onPress={() => setShowDirectionsModal(false)} style={styles.dirCloseBtn}>
-            <Ionicons name="close" size={22} color={COLORS.text} />
+        <View style={[styles.dirHeader, { borderBottomColor: colors.hairline }]}>
+          <Text variant="h2" bold style={{ color: colors.accent }}>Get Directions</Text>
+          <TouchableOpacity onPress={() => setShowDirectionsModal(false)} style={[styles.dirCloseBtn, { backgroundColor: colors.surface, borderColor: colors.hairline }]}>
+            <Ionicons name="close" size={22} color={colors.text} />
           </TouchableOpacity>
         </View>
 
         {/* Info card */}
-        <View style={styles.dirInfoCard}>
-          <Ionicons name="flag" size={16} color={COLORS.brand} style={{ marginRight: 8 }} />
+        <View style={[styles.dirInfoCard, { backgroundColor: colors.surface, borderColor: colors.hairline }]}>
+          <Ionicons name="flag" size={16} color={colors.accent} style={{ marginRight: 8 }} />
           <View style={{ flex: 1 }}>
-            <Text variant="small" bold style={{ color: COLORS.brand }}>Destination</Text>
-            <Text variant="small" color={COLORS.secondaryText} numberOfLines={2}>
+            <Text variant="small" bold style={{ color: colors.accent }}>Destination</Text>
+            <Text variant="small" color={colors.mutedText} numberOfLines={2}>
               {listing?.title} — {formatFriendlyLocation(listing?.location ?? '')}
             </Text>
           </View>
         </View>
 
         {/* Map to select starting point — Uber-style draggable centre pin */}
-        <Text variant="small" bold style={{ color: COLORS.secondaryText, paddingHorizontal: SPACING.md, marginTop: SPACING.md, marginBottom: 6 }}>
+        <Text variant="small" bold style={{ color: colors.mutedText, paddingHorizontal: SPACING.md, marginTop: SPACING.md, marginBottom: 6 }}>
           Drag the map to place your start pin
         </Text>
-        <View style={styles.dirMapContainer}>
+        <View style={[styles.dirMapContainer, { borderColor: colors.hairline }]}>
           <MapView
             ref={dirMapRef}
             provider={PROVIDER_GOOGLE}
@@ -691,13 +716,16 @@ export const ListingDetailModal: React.FC<Props> = ({
 };
 
 
-const DetailStat = ({ icon, value, label }: { icon: any, value: string, label: string }) => (
-  <View style={styles.detailStat}>
-    <Ionicons name={icon} size={24} color={COLORS.text} />
-    <Text variant="h3" style={{ marginTop: 4 }}>{value}</Text>
-    <Text variant="small">{label}</Text>
-  </View>
-);
+const DetailStat = ({ icon, value, label }: { icon: any, value: string, label: string }) => {
+  const { colors } = useTheme();
+  return (
+    <View style={styles.detailStat}>
+      <Ionicons name={icon} size={24} color={colors.text} />
+      <Text variant="h3" color={colors.text} style={{ marginTop: 4 }}>{value}</Text>
+      <Text variant="small" color={colors.mutedText}>{label}</Text>
+    </View>
+  );
+};
 
 const styles = StyleSheet.create({
   container: {
@@ -767,14 +795,33 @@ const styles = StyleSheet.create({
   },
   badgeRow: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
     gap: SPACING.sm,
     marginBottom: SPACING.md,
   },
   titleRow: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
     justifyContent: 'space-between',
     alignItems: 'flex-start',
+    gap: SPACING.sm,
     marginBottom: SPACING.lg,
+  },
+  upcomingCard: {
+    backgroundColor: '#FFFBEB',
+    padding: SPACING.md,
+    borderRadius: RADIUS.lg,
+    borderWidth: 1,
+    borderColor: '#FCD34D',
+    marginBottom: SPACING.md,
+  },
+  unitChip: {
+    backgroundColor: '#FEF3C7',
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+    borderRadius: RADIUS.sm,
+    borderWidth: 1,
+    borderColor: '#F59E0B',
   },
   locationRow: {
     flexDirection: 'row',
@@ -971,15 +1018,23 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  whatsappButtonInline: {
-    backgroundColor: '#25D366',
+  followButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingHorizontal: 12,
+    paddingVertical: 7,
+    borderRadius: RADIUS.full,
+    borderWidth: 1,
+  },
+  inAppChatButtonInline: {
+    backgroundColor: COLORS.brand,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
     paddingVertical: SPACING.md,
     borderRadius: RADIUS.lg,
     marginTop: SPACING.md,
-    shadowColor: '#25D366',
+    shadowColor: COLORS.brand,
     shadowOffset: { width: 0, height: 4 },
     shadowOpacity: 0.2,
     shadowRadius: 6,

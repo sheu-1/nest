@@ -23,6 +23,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { Listing } from '../../src/types';
 import { COLORS, RADIUS, SPACING } from '../../src/constants/theme';
+import { useTheme } from '../../src/hooks/useTheme';
 import { Text } from '../../src/components/ui/Typography';
 import { Badge } from '../../src/components/ui/Badge';
 import { Button } from '../../src/components/ui/Button';
@@ -33,6 +34,7 @@ import { formatFriendlyLocation } from '../../src/components/listing/ListingCard
 import { useVideoPlayer, VideoView } from 'expo-video';
 import { storage } from '../../src/utils/storage';
 import { VerifiedCheckmark } from '../../src/components/ui/VerificationBadge';
+import { useLandlordFollow } from '../../src/hooks/useLandlordFollow';
 
 const isVideoUri = (uri: string) => {
   if (!uri) return false;
@@ -67,6 +69,7 @@ export default function ListingDetailScreen() {
   const { id } = useLocalSearchParams();
   const router = useRouter();
   const { user } = useAuth();
+  const { colors, isDark } = useTheme();
   
   const [listing, setListing] = useState<Listing | null>(null);
   const [isLoading, setIsLoading] = useState(true);
@@ -77,6 +80,8 @@ export default function ListingDetailScreen() {
   const [reviewComment, setReviewComment] = useState('');
   const [activeIndex, setActiveIndex] = useState(0);
   const [landlordVerified, setLandlordVerified] = useState(false);
+  const landlordTargetId = listing?.landlord?.id || listing?.landlordId;
+  const { followerCount, isFollowing, isToggling: isFollowToggling, toggleFollow } = useLandlordFollow(landlordTargetId);
 
   // Off-Plan Register Interest state
   const [showInterestModal, setShowInterestModal] = useState(false);
@@ -171,6 +176,8 @@ export default function ListingDetailScreen() {
           available: data.available ?? true,
           landlordId: data.landlord_id,
           phone: data.phone ?? '',
+          latitude: data.latitude != null ? Number(data.latitude) : undefined,
+          longitude: data.longitude != null ? Number(data.longitude) : undefined,
           completionDate: data.completion_date ?? undefined,
           developerName: data.developer_name ?? undefined,
           unitsTotal: data.units_total ?? undefined,
@@ -239,10 +246,6 @@ export default function ListingDetailScreen() {
 
   const handleToggleSave = async () => {
     if (!listing) return;
-    if (!user) {
-      router.push('/(auth)/sign-in');
-      return;
-    }
     try {
       const updatedIds = await storage.toggleSaveId(listing.id);
       const isSaved = updatedIds.includes(listing.id);
@@ -268,7 +271,14 @@ export default function ListingDetailScreen() {
   const handleMessageLandlord = async () => {
     if (!listing) return;
     if (!user) {
-      Alert.alert('Sign in required', 'Please sign in to message the landlord.');
+      Alert.alert(
+        'Sign In to Message',
+        'Sign in or create a free account to message this property owner directly in the app.',
+        [
+          { text: 'Cancel', style: 'cancel' },
+          { text: 'Sign In', onPress: () => router.push('/(auth)/sign-in') },
+        ]
+      );
       return;
     }
     const landlordId = listing.landlord?.id || listing.landlordId;
@@ -330,8 +340,8 @@ export default function ListingDetailScreen() {
 
   if (isLoading) {
     return (
-      <SafeAreaView style={[styles.container, styles.center]}>
-        <ActivityIndicator size="large" color={COLORS.brand} />
+      <SafeAreaView style={[styles.container, styles.center, { backgroundColor: colors.background }]}>
+        <ActivityIndicator size="large" color={colors.accent} />
       </SafeAreaView>
     );
   }
@@ -339,7 +349,7 @@ export default function ListingDetailScreen() {
   if (!listing) return null;
 
   return (
-    <SafeAreaView style={styles.container} edges={['bottom', 'left', 'right']}>
+    <SafeAreaView style={[styles.container, { backgroundColor: colors.background }]} edges={['bottom', 'left', 'right']}>
       <ScrollView bounces={false} showsVerticalScrollIndicator={false}>
         <View style={styles.imageContainer}>
           <FlatList
@@ -373,18 +383,18 @@ export default function ListingDetailScreen() {
           {/* Floating Top Nav Bar */}
           <SafeAreaView style={styles.overlay} pointerEvents="box-none">
             <View style={styles.headerButtons}>
-              <TouchableOpacity style={styles.circleButton} onPress={handleBack}>
-                <Ionicons name="arrow-back" size={24} color={COLORS.text} />
+              <TouchableOpacity style={[styles.circleButton, { backgroundColor: colors.surface }]} onPress={handleBack}>
+                <Ionicons name="arrow-back" size={24} color={colors.text} />
               </TouchableOpacity>
               <View style={{ flexDirection: 'row', gap: SPACING.sm }}>
-                <TouchableOpacity style={styles.circleButton} onPress={handleShare}>
-                  <Ionicons name="share-outline" size={24} color={COLORS.text} />
+                <TouchableOpacity style={[styles.circleButton, { backgroundColor: colors.surface }]} onPress={handleShare}>
+                  <Ionicons name="share-outline" size={24} color={colors.text} />
                 </TouchableOpacity>
-                <TouchableOpacity style={styles.circleButton} onPress={handleToggleSave}>
+                <TouchableOpacity style={[styles.circleButton, { backgroundColor: colors.surface }]} onPress={handleToggleSave}>
                   <Ionicons 
                     name={listing.isSaved ? "heart" : "heart-outline"} 
                     size={24} 
-                    color={listing.isSaved ? COLORS.brand : COLORS.text} 
+                    color={listing.isSaved ? colors.saved : colors.text} 
                   />
                 </TouchableOpacity>
               </View>
@@ -392,29 +402,29 @@ export default function ListingDetailScreen() {
           </SafeAreaView>
         </View>
 
-        <View style={styles.content}>
+        <View style={[styles.content, { backgroundColor: colors.background }]}>
           <View style={styles.badgeRow}>
             <Badge label={listing.type} variant="info" />
             {listing.listing_purpose === 'offplan' && (
               <View style={{ backgroundColor: '#FEF3C7', paddingHorizontal: 10, paddingVertical: 4, borderRadius: RADIUS.sm, borderWidth: 1, borderColor: '#F59E0B' }}>
-                <Text style={{ color: '#B45309', fontSize: 12, fontWeight: '700' }}>🏗️ Under Development</Text>
+                <Text style={{ color: '#B45309', fontSize: 12, fontWeight: '700' }}>Upcoming</Text>
               </View>
             )}
-            {listing.isVerified && <Badge label="Verified" variant="success" />}
+            {(landlordVerified || listing.isVerified) && <Badge label="Verified" variant="success" />}
             <Badge label={listing.status} variant="warning" />
           </View>
 
           <View style={styles.titleRow}>
-            <View style={{ flex: 1 }}>
-              <Text variant="h1">{listing.title}</Text>
+            <View style={{ flex: 1, minWidth: 180 }}>
+              <Text variant="h1" color={colors.text}>{listing.title}</Text>
               <View style={styles.locationRow}>
-                <Ionicons name="location-outline" size={16} color={COLORS.secondaryText} />
-                <Text variant="body" color={COLORS.secondaryText} style={{ marginLeft: 4 }}>
+                <Ionicons name="location-outline" size={16} color={colors.mutedText} />
+                <Text variant="body" color={colors.mutedText} style={{ marginLeft: 4 }}>
                   {formatFriendlyLocation(listing.location)}
                 </Text>
               </View>
             </View>
-            <Text variant="h1" color={COLORS.brand}>
+            <Text variant="h1" color={colors.brand}>
               {listing.listing_purpose === 'offplan'
                 ? `From KSh ${listing.price.toLocaleString()}`
                 : `KSh ${listing.price.toLocaleString()}${listing.listing_purpose === 'sale' ? '' : '/mo'}`}
@@ -425,8 +435,8 @@ export default function ListingDetailScreen() {
           {listing.listing_purpose === 'offplan' && (
             <View style={styles.offPlanCard}>
               <View style={{ flexDirection: 'row', alignItems: 'center', marginBottom: SPACING.xs }}>
-                <Ionicons name="construct-outline" size={20} color="#D97706" style={{ marginRight: 6 }} />
-                <Text variant="h3" color="#B45309">Under Development Details</Text>
+                <Ionicons name="time-outline" size={20} color="#D97706" style={{ marginRight: 6 }} />
+                <Text variant="h3" color="#B45309">Upcoming Property Details</Text>
               </View>
               {listing.developerName ? (
                 <Text variant="body" color={COLORS.text} style={{ marginTop: 4 }}>
@@ -438,7 +448,7 @@ export default function ListingDetailScreen() {
                   <Text bold>Expected Completion: </Text>{listing.completionDate}
                 </Text>
               ) : null}
-              <View style={{ flexDirection: 'row', gap: 12, marginTop: 8 }}>
+              <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 12, marginTop: 8 }}>
                 {listing.unitsTotal ? (
                   <View style={styles.unitChip}>
                     <Text variant="small" bold color="#92400E">Total: {listing.unitsTotal} Units</Text>
@@ -527,8 +537,30 @@ export default function ListingDetailScreen() {
                 <Text variant="h3">{listing.landlord.name}</Text>
                 {(landlordVerified || listing.isVerified) && <VerifiedCheckmark size={18} />}
               </View>
-              <Text variant="small" color={COLORS.secondaryText}>Property Owner</Text>
+              <Text variant="small" color={COLORS.secondaryText}>
+                Property Owner · {followerCount} {followerCount === 1 ? 'follower' : 'followers'}
+              </Text>
             </View>
+            {user?.id !== landlordTargetId && (
+              <TouchableOpacity
+                style={[
+                  styles.followBtn,
+                  isFollowing && { backgroundColor: COLORS.accentLight, borderColor: COLORS.accent },
+                ]}
+                onPress={toggleFollow}
+                disabled={isFollowToggling}
+              >
+                <Ionicons
+                  name={isFollowing ? 'checkmark' : 'person-add-outline'}
+                  size={14}
+                  color={isFollowing ? COLORS.accent : '#FFFFFF'}
+                  style={{ marginRight: 4 }}
+                />
+                <Text variant="small" bold style={{ color: isFollowing ? COLORS.accent : '#FFFFFF' }}>
+                  {isFollowing ? 'Following' : 'Follow'}
+                </Text>
+              </TouchableOpacity>
+            )}
           </View>
 
           <TouchableOpacity
@@ -536,7 +568,7 @@ export default function ListingDetailScreen() {
             onPress={handleMessageLandlord}
           >
             <Ionicons name="chatbubble-ellipses" size={18} color={COLORS.white} style={{ marginRight: 8 }} />
-            <Text variant="body" bold color={COLORS.white}>Message Landlord</Text>
+            <Text variant="body" bold color={COLORS.white}>Message Landlord In-App</Text>
           </TouchableOpacity>
         </View>
       </ScrollView>
@@ -628,13 +660,16 @@ export default function ListingDetailScreen() {
   );
 }
 
-const DetailStat = ({ icon, value, label }: { icon: any, value: string, label: string }) => (
-  <View style={styles.detailStat}>
-    <Ionicons name={icon} size={24} color={COLORS.text} />
-    <Text variant="h3" style={{ marginTop: 4 }}>{value}</Text>
-    <Text variant="small">{label}</Text>
-  </View>
-);
+const DetailStat = ({ icon, value, label }: { icon: any, value: string, label: string }) => {
+  const { colors } = useTheme();
+  return (
+    <View style={styles.detailStat}>
+      <Ionicons name={icon} size={24} color={colors.text} />
+      <Text variant="h3" color={colors.text} style={{ marginTop: 4 }}>{value}</Text>
+      <Text variant="small" color={colors.mutedText}>{label}</Text>
+    </View>
+  );
+};
 
 const styles = StyleSheet.create({
   container: {
@@ -704,13 +739,16 @@ const styles = StyleSheet.create({
   },
   badgeRow: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
     gap: SPACING.sm,
     marginBottom: SPACING.md,
   },
   titleRow: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
     justifyContent: 'space-between',
     alignItems: 'flex-start',
+    gap: SPACING.sm,
     marginBottom: SPACING.lg,
   },
   locationRow: {
@@ -773,6 +811,16 @@ const styles = StyleSheet.create({
     height: 50,
     borderRadius: 25,
     marginRight: SPACING.md,
+  },
+  followBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: COLORS.brand,
+    borderColor: COLORS.brand,
+    borderWidth: 1,
+    paddingHorizontal: 12,
+    paddingVertical: 7,
+    borderRadius: RADIUS.full,
   },
   messageButtonInline: {
     flexDirection: 'row',

@@ -69,6 +69,10 @@ export const getDarkColors  = (): ColorPalette => dark;
 export const COLORS: ColorPalette =
   Appearance.getColorScheme() === 'dark' ? dark : light;
 
+export const updateActiveColors = (palette: ColorPalette) => {
+  Object.assign(COLORS, palette);
+};
+
 // ─── Spacing — 8pt grid ───────────────────────────────────────────────────────
 
 export const SPACING = {
@@ -98,16 +102,18 @@ export const FONT = {
   bold:     'Inter_700Bold',
 } as const;
 
-export const TYPOGRAPHY = {
-  h1:      { fontSize: 28, lineHeight: 34, fontFamily: FONT.bold,     color: COLORS.text },
-  h2:      { fontSize: 22, lineHeight: 28, fontFamily: FONT.bold,     color: COLORS.text },
-  h3:      { fontSize: 18, lineHeight: 24, fontFamily: FONT.semibold, color: COLORS.text },
-  body:    { fontSize: 16, lineHeight: 22, fontFamily: FONT.regular,  color: COLORS.text },
-  caption: { fontSize: 14, lineHeight: 20, fontFamily: FONT.regular,  color: COLORS.mutedText },
-  small:   { fontSize: 12, lineHeight: 16, fontFamily: FONT.regular,  color: COLORS.mutedText },
+export const getTypography = (colors: ColorPalette) => ({
+  h1:      { fontSize: 28, lineHeight: 34, fontFamily: FONT.bold,     color: colors.text },
+  h2:      { fontSize: 22, lineHeight: 28, fontFamily: FONT.bold,     color: colors.text },
+  h3:      { fontSize: 18, lineHeight: 24, fontFamily: FONT.semibold, color: colors.text },
+  body:    { fontSize: 16, lineHeight: 22, fontFamily: FONT.regular,  color: colors.text },
+  caption: { fontSize: 14, lineHeight: 20, fontFamily: FONT.regular,  color: colors.mutedText },
+  small:   { fontSize: 12, lineHeight: 16, fontFamily: FONT.regular,  color: colors.mutedText },
   /** Price — bold, used on listing cards as the dominant element */
-  price:   { fontSize: 22, lineHeight: 26, fontFamily: FONT.bold,     color: COLORS.text },
-} as const;
+  price:   { fontSize: 22, lineHeight: 26, fontFamily: FONT.bold,     color: colors.text },
+});
+
+export const TYPOGRAPHY = getTypography(COLORS);
 
 // ─── Layout constants ─────────────────────────────────────────────────────────
 

@@ -33,13 +33,12 @@ export default function RoleSelectScreen() {
       if (user) {
         // If already logged in, redirect straight to their dashboard
         router.replace(role === 'landlord' ? '/(landlord-tabs)/dashboard' : '/(tenant-tabs)/browse');
+      } else if (role === 'landlord') {
+        // Landlords need an account to publish and manage listings
+        router.push('/(auth)/landlord-sign-up');
       } else {
-        // Direct new user to the corresponding tailored auth flow
-        if (role === 'landlord') {
-          router.push('/(auth)/landlord-sign-up');
-        } else {
-          router.push('/(auth)/sign-up');
-        }
+        // Renters can browse, search on the map, and contact landlords without signing in
+        router.replace('/(tenant-tabs)/browse');
       }
     } catch {
       Alert.alert('Error', 'Failed to save your preference. Please try again.');
@@ -147,7 +146,7 @@ export default function RoleSelectScreen() {
 
           <Text style={styles.cardTitle}>I'm Listing a Property</Text>
           <Text style={styles.cardDescription}>
-            List rentals or under-development units, reach qualified tenants across Nairobi, and manage your property leads in one place.
+            List rentals, homes for sale, or upcoming units, reach qualified tenants across Kenya, and manage your property leads in one place.
           </Text>
 
           <View style={styles.featureList}>
@@ -161,7 +160,7 @@ export default function RoleSelectScreen() {
             </View>
             <View style={styles.featureItem}>
               <Ionicons name="checkmark-circle" size={16} color="#0B6B4F" />
-              <Text style={styles.featureText}>Under-development & off-plan support</Text>
+              <Text style={styles.featureText}>Upcoming & off-plan support</Text>
             </View>
           </View>
 

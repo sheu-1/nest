@@ -105,7 +105,32 @@ export default function LandlordSignUpScreen() {
   const [isPasswordFocused, setIsPasswordFocused] = useState(false);
 
   const router = useRouter();
-  const { signUp, setRole, completeOnboarding } = useAuth();
+  const { signUp, setRole, completeOnboarding, signInWithGoogle } = useAuth();
+
+  const handleGoogleSignIn = async () => {
+    setIsLoading(true);
+    try {
+      const { error, role: resolvedRole } = await signInWithGoogle('landlord');
+      if (error) {
+        if (error.message !== 'Google Sign In cancelled.') {
+          Alert.alert('Google Sign Up Error', error.message);
+        }
+      } else {
+        const finalRole = resolvedRole || 'landlord';
+        await setRole(finalRole);
+        await completeOnboarding();
+        if (finalRole === 'landlord') {
+          router.replace('/(landlord-tabs)/dashboard');
+        } else {
+          router.replace('/(tenant-tabs)/browse');
+        }
+      }
+    } catch (e: any) {
+      Alert.alert('Google Sign Up Failed', e?.message || 'An unexpected error occurred.');
+    } finally {
+      setIsLoading(false);
+    }
+  };
 
   const shakeAnim = useRef(new Animated.Value(0)).current;
 
@@ -120,9 +145,9 @@ export default function LandlordSignUpScreen() {
   };
 
   const handleSignUp = async () => {
-    if (!name.trim() || !email.trim() || !phone.trim() || !idNumber.trim() || !password) {
+    if (!name.trim() || !email.trim() || !phone.trim() || !password) {
       triggerShake();
-      Alert.alert('Required Fields', 'Please fill in all fields including your National ID / Passport Number.');
+      Alert.alert('Required Fields', 'Please fill in your name, email, phone number, and password.');
       return;
     }
     if (!validateEmail(email)) {
@@ -130,9 +155,9 @@ export default function LandlordSignUpScreen() {
       Alert.alert('Invalid Email', 'Please enter a valid email address.');
       return;
     }
-    if (idNumber.trim().length < 6) {
+    if (idNumber.trim().length > 0 && idNumber.trim().length < 6) {
       triggerShake();
-      Alert.alert('Invalid ID', 'Please enter a valid National ID or Passport Number.');
+      Alert.alert('Invalid ID', 'Please enter a valid National ID or Passport Number (or leave it blank to verify later).');
       return;
     }
     if (password.length < 6) {
@@ -158,7 +183,7 @@ export default function LandlordSignUpScreen() {
             name,
             phone: formattedPhone,
             role: 'landlord',
-            id_number: idNumber.trim(),
+            id_number: idNumber.trim() || null,
           },
         },
       });
@@ -266,11 +291,11 @@ export default function LandlordSignUpScreen() {
                 />
               </View>
 
-              {/* ID Number — unique to landlord flow */}
-              <Text style={styles.label}>National ID / Passport Number</Text>
+              {/* ID Number — optional at signup */}
+              <Text style={styles.label}>National ID / Passport Number (Optional)</Text>
               <View style={styles.idHint}>
                 <Ionicons name="lock-closed" size={12} color="#0a0501" />
-                <Text style={styles.idHintText}>Encrypted & used for identity verification only</Text>
+                <Text style={styles.idHintText}>Optional now — only used if you request the ✓ verified badge</Text>
               </View>
               <View style={[styles.inputWrapper, isIdFocused && styles.inputWrapperFocused, styles.inputWrapperHighlight]}>
                 <Ionicons name="card-outline" size={18} color={isIdFocused ? '#0a0501' : '#0a0501'} />
@@ -340,6 +365,22 @@ export default function LandlordSignUpScreen() {
                 )}
               </Pressable>
 
+              <View style={styles.dividerContainer}>
+                <View style={styles.dividerLine} />
+                <Text style={styles.dividerText}>or</Text>
+                <View style={styles.dividerLine} />
+              </View>
+
+              <TouchableOpacity
+                style={styles.googleButton}
+                onPress={handleGoogleSignIn}
+                disabled={isLoading}
+                activeOpacity={0.85}
+              >
+                <Ionicons name="logo-google" size={18} color="#DB4437" style={{ marginRight: 10 }} />
+                <Text style={styles.googleButtonText}>Continue with Google</Text>
+              </TouchableOpacity>
+
               <View style={styles.footerLinkRow}>
                 <Text style={styles.footerMutedText}>Already have an account? </Text>
                 <TouchableOpacity onPress={() => router.replace('/(auth)/sign-in')}>
@@ -365,7 +406,7 @@ export default function LandlordSignUpScreen() {
                 { icon: 'home', text: 'Post unlimited listings' },
                 { icon: 'chatbubbles', text: 'Chat directly with tenants' },
                 { icon: 'stats-chart', text: 'Track listing performance' },
-                { icon: 'shield-checkmark', text: 'Verified landlord badge' },
+                { icon: 'shield-checkmark', text: 'Optional ✓ verified landlord badge' },
               ].map((item, i) => (
                 <View key={i} style={styles.featureItem}>
                   <Ionicons name={item.icon as any} size={18} color="rgba(255,255,255,0.8)" />
@@ -444,10 +485,10 @@ export default function LandlordSignUpScreen() {
                     />
                   </View>
 
-                  <Text style={styles.label}>National ID / Passport Number</Text>
+                  <Text style={styles.label}>National ID / Passport Number (Optional)</Text>
                   <View style={styles.idHint}>
                     <Ionicons name="lock-closed" size={12} color="#0a0501" />
-                    <Text style={styles.idHintText}>Encrypted & used for identity verification only</Text>
+                    <Text style={styles.idHintText}>Optional now — only used if you request the ✓ verified badge</Text>
                   </View>
                   <View style={[styles.inputWrapper, isIdFocused && styles.inputWrapperFocused, styles.inputWrapperHighlight]}>
                     <Ionicons name="card-outline" size={18} color="#0a0501" />
@@ -515,6 +556,22 @@ export default function LandlordSignUpScreen() {
                       <Text style={styles.primaryButtonText}>Create Property Owner Account</Text>
                     )}
                   </Pressable>
+
+                  <View style={styles.dividerContainer}>
+                    <View style={styles.dividerLine} />
+                    <Text style={styles.dividerText}>or</Text>
+                    <View style={styles.dividerLine} />
+                  </View>
+
+                  <TouchableOpacity
+                    style={styles.googleButton}
+                    onPress={handleGoogleSignIn}
+                    disabled={isLoading}
+                    activeOpacity={0.85}
+                  >
+                    <Ionicons name="logo-google" size={18} color="#DB4437" style={{ marginRight: 10 }} />
+                    <Text style={styles.googleButtonText}>Continue with Google</Text>
+                  </TouchableOpacity>
 
                   <View style={styles.footerLinkRow}>
                     <Text style={styles.footerMutedText}>Already have an account? </Text>
@@ -652,6 +709,38 @@ const styles = StyleSheet.create({
     elevation: 4,
   },
   primaryButtonText: { color: '#FBF7EF', fontSize: 15, fontWeight: '600' },
+  dividerContainer: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginVertical: 18,
+  },
+  dividerLine: {
+    flex: 1,
+    height: 1,
+    backgroundColor: '#E6DFD0',
+  },
+  dividerText: {
+    fontSize: 12,
+    color: '#5B6B64',
+    marginHorizontal: 12,
+  },
+  googleButton: {
+    width: '100%',
+    flexDirection: 'row',
+    height: 50,
+    borderWidth: 1,
+    borderColor: '#E6DFD0',
+    borderRadius: 12,
+    backgroundColor: '#FFFFFF',
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  googleButtonText: {
+    fontSize: 14,
+    fontWeight: '600',
+    color: '#16231E',
+  },
   footerLinkRow: { flexDirection: 'row', justifyContent: 'center', alignItems: 'center', marginTop: 16 },
   footerMutedText: { fontSize: 13, color: '#5B6B64' },
 });

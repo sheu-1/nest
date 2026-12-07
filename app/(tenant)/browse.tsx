@@ -8,6 +8,7 @@ import {
   Dimensions,
   ScrollView,
   Animated,
+  Alert,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
@@ -16,6 +17,7 @@ import { useTheme } from '../../src/hooks/useTheme';
 import { Listing } from '../../src/types';
 import { Text } from '../../src/components/ui/Typography';
 import { ListingCard } from '../../src/components/listing/ListingCard';
+import { ListingBannerAd } from '../../src/components/ads/ListingBannerAd';
 import { ListingDetailModal } from '../../src/components/listing/ListingDetailModal';
 import { ChatModal } from '../../src/components/chat/ChatModal';
 import { LoadingSkeleton } from '../../src/components/ui/LoadingSkeleton';
@@ -174,6 +176,8 @@ export default function TenantBrowseScreen() {
         available: d.available ?? true,
         landlordId: d.landlord_id,
         phone: d.phone ?? '',
+        latitude: d.latitude != null ? Number(d.latitude) : undefined,
+        longitude: d.longitude != null ? Number(d.longitude) : undefined,
         completionDate: d.completion_date ?? undefined,
         developerName: d.developer_name ?? undefined,
         unitsTotal: d.units_total ?? undefined,
@@ -195,10 +199,6 @@ export default function TenantBrowseScreen() {
   };
 
   const handleToggleSave = async (id: string) => {
-    if (!user) {
-      router.push('/(auth)/sign-in');
-      return;
-    }
     try {
       const updatedIds = await storage.toggleSaveId(id);
       const isSaved = updatedIds.includes(id);
@@ -307,9 +307,14 @@ export default function TenantBrowseScreen() {
           )}
         </View>
 
-        <TouchableOpacity onPress={() => setShowFilters(!showFilters)} style={[styles.filterButton, { backgroundColor: colors.surface, borderColor: colors.hairline }]}>
-          <Ionicons name="options-outline" size={22} color={showFilters ? colors.accent : colors.text} />
-        </TouchableOpacity>
+        <View style={{ flexDirection: 'row', gap: 6 }}>
+          <TouchableOpacity onPress={() => router.push('/(tenant-tabs)/map')} style={[styles.filterButton, { backgroundColor: colors.surface, borderColor: colors.hairline }]}>
+            <Ionicons name="map-outline" size={20} color={colors.accent} />
+          </TouchableOpacity>
+          <TouchableOpacity onPress={() => setShowFilters(!showFilters)} style={[styles.filterButton, { backgroundColor: colors.surface, borderColor: colors.hairline }]}>
+            <Ionicons name="options-outline" size={22} color={showFilters ? colors.accent : colors.text} />
+          </TouchableOpacity>
+        </View>
       </View>
 
       {/* Dynamic Animated Filters Row */}
@@ -445,13 +450,14 @@ export default function TenantBrowseScreen() {
         ListHeaderComponent={() => (
           <View style={{ height: headerHeight + 38 }} />
         )}
-        renderItem={({ item }) => (
+        renderItem={({ item, index }) => (
           <View style={isTablet ? { width: '50%', padding: SPACING.xs } : undefined}>
             <ListingCard
               listing={item}
               onPress={() => handlePropertyClick(item)}
               onToggleSave={handleToggleSave}
             />
+            {(index + 1) % 20 === 0 && <ListingBannerAd />}
           </View>
         )}
         ListEmptyComponent={
@@ -473,6 +479,17 @@ export default function TenantBrowseScreen() {
           onClose={() => setSelectedListing(null)}
           onToggleSave={handleToggleSave}
           onOpenChat={() => {
+            if (!user) {
+              Alert.alert(
+                'Sign In to Message',
+                'Sign in or create a free account to message the landlord directly in the app.',
+                [
+                  { text: 'Cancel', style: 'cancel' },
+                  { text: 'Sign In', onPress: () => { setSelectedListing(null); router.push('/(auth)/sign-in'); } },
+                ]
+              );
+              return;
+            }
             const item = selectedListing;
             setSelectedListing(null);
             setTimeout(() => {

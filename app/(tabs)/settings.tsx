@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import {
   View,
   StyleSheet,
@@ -13,7 +13,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useAuth } from '../../src/context/AuthContext';
-import { useRouter } from 'expo-router';
+import { useRouter, useFocusEffect } from 'expo-router';
 import { Text } from '../../src/components/ui/Typography';
 import { RADIUS, SPACING } from '../../src/constants/theme';
 import { useTheme } from '../../src/hooks/useTheme';
@@ -21,6 +21,8 @@ import { Button } from '../../src/components/ui/Button';
 import { useToast } from '../../src/context/ToastContext';
 import { storage } from '../../src/utils/storage';
 import { supabase } from '../../src/lib/supabase';
+import { useVerificationStatus } from '../../src/hooks/useVerificationStatus';
+import { VerificationBadge, VerifiedCheckmark } from '../../src/components/ui/VerificationBadge';
 
 const NOTIFICATIONS_KEY = '@nest_pref_notifications';
 const SHOW_PHONE_KEY = '@nest_pref_show_phone';
@@ -156,9 +158,36 @@ export default function ProfileScreen() {
   const { showToast } = useToast();
   const { colors, isDark, setMode } = useTheme();
 
+  const { status: verificationStatus, refresh: refreshVerification } = useVerificationStatus();
+  const [followersCount, setFollowersCount] = useState(0);
   const [notifications, setNotifications] = useState(true);
   const [showPhone, setShowPhone] = useState(false);
   const [showChangePassword, setShowChangePassword] = useState(false);
+
+  const loadFollowers = useCallback(async () => {
+    if (!user) {
+      setFollowersCount(0);
+      return;
+    }
+    try {
+      const { count, error } = await supabase
+        .from('landlord_followers')
+        .select('id', { count: 'exact', head: true })
+        .eq('landlord_id', user.id);
+      if (!error && count !== null) {
+        setFollowersCount(count);
+      }
+    } catch {
+      // ignore non-fatal count fetch errors
+    }
+  }, [user]);
+
+  useFocusEffect(
+    useCallback(() => {
+      loadFollowers();
+      refreshVerification();
+    }, [loadFollowers, refreshVerification])
+  );
 
   useEffect(() => {
     AsyncStorage.getItem(NOTIFICATIONS_KEY).then(val => {
@@ -272,16 +301,55 @@ export default function ProfileScreen() {
           <View style={[styles.avatarCircle, { backgroundColor: colors.accent }]}>
             <Text style={styles.initials}>{initials}</Text>
           </View>
-          <Text variant="h2" bold color={colors.text} style={{ marginTop: SPACING.md }}>{displayName}</Text>
-          <View style={[styles.badge, { backgroundColor: colors.accentLight }]}>
-            <Ionicons name={isLandlord ? 'home' : 'search'} size={12} color={colors.accent} />
-            <Text variant="small" bold style={{ color: colors.accent, marginLeft: 4 }}>
-              {isLandlord ? 'Property Landlord' : 'House Hunter'}
-            </Text>
+          <View style={{ flexDirection: 'row', alignItems: 'center', marginTop: SPACING.md }}>
+            <Text variant="h2" bold color={colors.text}>{displayName}</Text>
+            {verificationStatus === 'verified' && <VerifiedCheckmark size={18} />}
+          </View>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: SPACING.sm, flexWrap: 'wrap', justifyContent: 'center' }}>
+            <View style={[styles.badge, { backgroundColor: colors.accentLight, marginTop: 0 }]}>
+              <Ionicons name={isLandlord ? 'home' : 'search'} size={12} color={colors.accent} />
+              <Text variant="small" bold style={{ color: colors.accent, marginLeft: 4 }}>
+                {isLandlord ? 'Property Landlord' : 'House Hunter'}
+              </Text>
+            </View>
+            <View style={[styles.badge, { backgroundColor: colors.surfaceAlt, marginTop: 0 }]}>
+              <Ionicons name="people-outline" size={12} color={colors.text} />
+              <Text variant="small" bold style={{ color: colors.text, marginLeft: 4 }}>
+                {followersCount} {followersCount === 1 ? 'Follower' : 'Followers'}
+              </Text>
+            </View>
           </View>
           <Text variant="small" color={colors.mutedText} style={{ marginTop: SPACING.xs }}>
             Member since {memberSince}
           </Text>
+        </View>
+
+        {/* Verification (LinkedIn-style optional badge) */}
+        <View style={styles.section}>
+          <Text variant="h3" bold style={[styles.sectionTitle, { color: colors.mutedText }]}>Verification</Text>
+          <TouchableOpacity
+            style={[styles.infoCard, { backgroundColor: colors.surface, borderColor: colors.hairline, padding: SPACING.md }]}
+            onPress={() => router.push('/(landlord)/verify-id')}
+            activeOpacity={0.8}
+          >
+            <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10 }}>
+              <View style={{ flex: 1 }}>
+                <Text variant="body" bold color={colors.text}>
+                  {verificationStatus === 'verified'
+                    ? 'Identity Verified'
+                    : verificationStatus === 'pending'
+                    ? 'Verification Under Review'
+                    : 'Verify Identity (Optional · Free)'}
+                </Text>
+                <Text variant="small" color={colors.mutedText} style={{ marginTop: 2, lineHeight: 18 }}>
+                  {verificationStatus === 'verified'
+                    ? 'Your profile and property listings display the blue ✓ verified badge.'
+                    : 'You can list properties without verifying, or verify your ID for free to earn the ✓ badge.'}
+                </Text>
+              </View>
+              <VerificationBadge status={verificationStatus} size="sm" />
+            </View>
+          </TouchableOpacity>
         </View>
 
         {/* Account Info */}
@@ -290,6 +358,7 @@ export default function ProfileScreen() {
           <View style={[styles.infoCard, { backgroundColor: colors.surface, borderColor: colors.hairline }]}>
             <InfoRow icon="mail-outline" label="Email" value={user?.email ?? '—'} colors={colors} />
             <InfoRow icon="calendar-outline" label="Joined" value={memberSince} colors={colors} />
+            <InfoRow icon="people-outline" label="Followers" value={`${followersCount}`} colors={colors} />
             <InfoRow icon={isLandlord ? 'home-outline' : 'search-outline'} label="Role" value={isLandlord ? 'Landlord' : 'Tenant'} accent={colors.accent} colors={colors} />
           </View>
         </View>

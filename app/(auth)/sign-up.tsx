@@ -116,15 +116,20 @@ export default function SignUpScreen() {
   const handleGoogleSignIn = async () => {
     setIsLoading(true);
     try {
-      const { error } = await signInWithGoogle();
+      const { error, role: resolvedRole } = await signInWithGoogle(selectedRole);
       if (error) {
         if (error.message !== 'Google Sign In cancelled.') {
           Alert.alert('Google Sign Up Error', error.message);
         }
       } else {
-        await setRole(selectedRole);
+        const finalRole = resolvedRole || selectedRole;
+        await setRole(finalRole);
         await completeOnboarding();
-        router.replace('/(tenant-tabs)/browse');
+        if (finalRole === 'landlord') {
+          router.replace('/(landlord-tabs)/dashboard');
+        } else {
+          router.replace('/(tenant-tabs)/browse');
+        }
       }
     } catch (e: any) {
       Alert.alert('Google Sign Up Failed', e?.message || 'An unexpected error occurred.');
@@ -254,7 +259,28 @@ export default function SignUpScreen() {
                 <Text style={styles.primaryButtonText}>Sign Up</Text>
               </Pressable>
 
+              <View style={styles.dividerContainer}>
+                <View style={styles.dividerLine} />
+                <Text style={styles.dividerText}>or</Text>
+                <View style={styles.dividerLine} />
+              </View>
 
+              <TouchableOpacity
+                style={styles.googleButton}
+                onPress={handleGoogleSignIn}
+                disabled={isLoading}
+                activeOpacity={0.85}
+              >
+                <Ionicons name="logo-google" size={18} color="#DB4437" style={{ marginRight: 10 }} />
+                <Text style={styles.googleButtonText}>Continue with Google</Text>
+              </TouchableOpacity>
+
+              <View style={styles.footerLinkRow}>
+                <Text style={styles.footerMutedText}>Already have an account? </Text>
+                <TouchableOpacity onPress={() => router.replace('/(auth)/sign-in')}>
+                  <Text style={styles.linkText}>Sign In</Text>
+                </TouchableOpacity>
+              </View>
 
             </Animated.View>
           </View>
@@ -368,7 +394,28 @@ export default function SignUpScreen() {
                     <Text style={styles.primaryButtonText}>Sign Up</Text>
                   </Pressable>
 
+                  <View style={styles.dividerContainer}>
+                    <View style={styles.dividerLine} />
+                    <Text style={styles.dividerText}>or</Text>
+                    <View style={styles.dividerLine} />
+                  </View>
 
+                  <TouchableOpacity
+                    style={styles.googleButton}
+                    onPress={handleGoogleSignIn}
+                    disabled={isLoading}
+                    activeOpacity={0.85}
+                  >
+                    <Ionicons name="logo-google" size={18} color="#DB4437" style={{ marginRight: 10 }} />
+                    <Text style={styles.googleButtonText}>Continue with Google</Text>
+                  </TouchableOpacity>
+
+                  <View style={styles.footerLinkRow}>
+                    <Text style={styles.footerMutedText}>Already have an account? </Text>
+                    <TouchableOpacity onPress={() => router.replace('/(auth)/sign-in')}>
+                      <Text style={styles.linkText}>Sign In</Text>
+                    </TouchableOpacity>
+                  </View>
 
                 </Animated.View>
               </View>

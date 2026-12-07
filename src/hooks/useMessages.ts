@@ -1,6 +1,6 @@
 /**
  * useMessages – Supabase-backed real-time messaging hook.
- * Handles: conversation creation, message loading, sending, read receipts.
+ * Handles: conversation creation, message loading, sending, read receipts, and push notifications.
  */
 import { useState, useEffect, useCallback, useRef } from 'react';
 import { supabase } from '../lib/supabase';
@@ -10,8 +10,8 @@ export interface Message {
   id: string;
   conversation_id: string;
   sender_id: string;
-  body: string;
-  read_at: string | null;
+  text: string;
+  is_read: boolean;
   created_at: string;
 }
 
@@ -46,7 +46,7 @@ export function useConversations() {
       .from('conversations')
       .select(`
         *,
-        last_msg:messages(body, created_at, sender_id, read_at)
+        last_msg:messages(text, created_at, sender_id, is_read)
       `)
       .or(`tenant_id.eq.${user.id},landlord_id.eq.${user.id}`)
       .order('updated_at', { ascending: false });
@@ -59,7 +59,7 @@ export function useConversations() {
         const otherId = conv.tenant_id === user.id ? conv.landlord_id : conv.tenant_id;
         const { data: profile } = await supabase
           .from('profiles')
-          .select('full_name, avatar_url')
+          .select('name, avatar_url')
           .eq('id', otherId)
           .single();
 
@@ -69,13 +69,13 @@ export function useConversations() {
         const lastMsg = msgs[0];
 
         // Unread count (messages not sent by me, not yet read)
-        const unread = msgs.filter((m: any) => m.sender_id !== user.id && !m.read_at).length;
+        const unread = msgs.filter((m: any) => m.sender_id !== user.id && !m.is_read).length;
 
         return {
           ...conv,
-          other_user_name: profile?.full_name || 'User',
+          other_user_name: profile?.name || 'User',
           other_user_avatar: profile?.avatar_url || null,
-          last_message: lastMsg?.body || null,
+          last_message: lastMsg?.text || conv.last_message || null,
           last_message_at: lastMsg?.created_at || conv.updated_at,
           unread_count: unread,
         };
@@ -129,11 +129,10 @@ export function useChatMessages(conversationId: string | null) {
 
     if (!error && data) {
       setMessages((prev) => {
-        // Keep pending optimistic messages that haven't landed in DB yet
         const pending = prev.filter(
-          (p) => p.id.startsWith('temp-') && !data.some((d) => d.sender_id === p.sender_id && d.body === p.body)
+          (p) => p.id.startsWith('temp-') && !data.some((d: any) => d.sender_id === p.sender_id && d.text === p.text)
         );
-        return [...data, ...pending];
+        return [...(data as Message[]), ...pending];
       });
     }
     setLoading(false);
@@ -142,10 +141,10 @@ export function useChatMessages(conversationId: string | null) {
     if (user) {
       await supabase
         .from('messages')
-        .update({ read_at: new Date().toISOString() })
+        .update({ is_read: true })
         .eq('conversation_id', conversationId)
         .neq('sender_id', user.id)
-        .is('read_at', null);
+        .eq('is_read', false);
     }
   }, [conversationId, user]);
 
@@ -154,7 +153,6 @@ export function useChatMessages(conversationId: string | null) {
 
     if (!conversationId) return;
 
-    // Give each subscription channel a unique id to prevent stale listener collisions
     const channelId = `chat:${conversationId}:${Date.now()}`;
     const channel = supabase
       .channel(channelId)
@@ -168,14 +166,12 @@ export function useChatMessages(conversationId: string | null) {
         if (!newMsg || !newMsg.id) return;
 
         setMessages((prev) => {
-          // 1. If this message ID already exists, do not duplicate
           if (prev.some((m) => m.id === newMsg.id)) {
             return prev;
           }
 
-          // 2. If it matches a pending optimistic message by this sender and body, replace it
           const tempIdx = prev.findIndex(
-            (m) => m.id.startsWith('temp-') && m.sender_id === newMsg.sender_id && m.body === newMsg.body
+            (m) => m.id.startsWith('temp-') && m.sender_id === newMsg.sender_id && m.text === newMsg.text
           );
           if (tempIdx !== -1) {
             const next = [...prev];
@@ -183,7 +179,6 @@ export function useChatMessages(conversationId: string | null) {
             return next;
           }
 
-          // 3. Otherwise append new message
           return [...prev, newMsg];
         });
 
@@ -191,7 +186,7 @@ export function useChatMessages(conversationId: string | null) {
         if (user && newMsg.sender_id !== user.id) {
           supabase
             .from('messages')
-            .update({ read_at: new Date().toISOString() })
+            .update({ is_read: true })
             .eq('id', newMsg.id);
         }
       })
@@ -215,12 +210,11 @@ export function useChatMessages(conversationId: string | null) {
       id: tempId,
       conversation_id: conversationId,
       sender_id: user.id,
-      body: text,
-      read_at: null,
+      text,
+      is_read: false,
       created_at: new Date().toISOString(),
     };
 
-    // Show optimistically right away
     setMessages((prev) => [...prev, optimisticMsg]);
 
     try {
@@ -229,24 +223,37 @@ export function useChatMessages(conversationId: string | null) {
         .insert({
           conversation_id: conversationId,
           sender_id: user.id,
-          body: text,
+          text,
         })
         .select('*')
         .single();
 
       if (error) {
         console.error('Error sending message:', error);
-        // Rollback optimistic message
         setMessages((prev) => prev.filter((m) => m.id !== tempId));
       } else if (data) {
         setMessages((prev) => {
-          // If realtime already delivered the message, remove the temp one
           if (prev.some((m) => m.id === data.id)) {
             return prev.filter((m) => m.id !== tempId);
           }
-          // Otherwise swap tempId with real persisted record
-          return prev.map((m) => (m.id === tempId ? data : m));
+          return prev.map((m) => (m.id === tempId ? (data as Message) : m));
         });
+
+        await supabase
+          .from('conversations')
+          .update({
+            last_message: text,
+            updated_at: new Date().toISOString(),
+          })
+          .eq('id', conversationId);
+
+        // Fire push notification to the recipient (best-effort)
+        const senderName = user.user_metadata?.name || user.email?.split('@')[0] || 'New Message';
+        supabase.functions
+          .invoke('send-message-notification', {
+            body: { conversationId, senderName, messageText: text },
+          })
+          .catch(() => {});
       }
     } catch (err) {
       console.error('Exception sending message:', err);
@@ -268,25 +275,24 @@ export async function getOrCreateConversation(params: {
   listingTitle: string;
   listingImage?: string | null;
 }): Promise<string | null> {
-  // Try existing
   const { data: existing } = await supabase
     .from('conversations')
     .select('id')
     .eq('listing_id', params.listingId)
     .eq('tenant_id', params.tenantId)
     .eq('landlord_id', params.landlordId)
-    .single();
+    .maybeSingle();
 
   if (existing) return existing.id;
 
-  // Create new — only insert core required columns; metadata columns (listing_title,
-  // listing_image) are added via migration and updated separately if needed.
   const { data, error } = await supabase
     .from('conversations')
     .insert({
       listing_id: params.listingId,
       tenant_id: params.tenantId,
       landlord_id: params.landlordId,
+      listing_title: params.listingTitle,
+      listing_image: params.listingImage || null,
     })
     .select('id')
     .single();

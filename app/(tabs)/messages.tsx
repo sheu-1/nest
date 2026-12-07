@@ -10,7 +10,8 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
-import { COLORS, FONT, RADIUS, SPACING } from '../../src/constants/theme';
+import { FONT, RADIUS, SPACING } from '../../src/constants/theme';
+import { useTheme } from '../../src/hooks/useTheme';
 import { Text } from '../../src/components/ui/Typography';
 import { useConversations, Conversation } from '../../src/hooks/useMessages';
 import { useAuth } from '../../src/context/AuthContext';
@@ -32,41 +33,42 @@ function formatRelativeTime(iso: string) {
 }
 
 function ConversationRow({ conv, onPress }: { conv: Conversation; onPress: () => void }) {
+  const { colors } = useTheme();
   const hasUnread = (conv.unread_count ?? 0) > 0;
 
   return (
-    <TouchableOpacity style={styles.row} onPress={onPress} activeOpacity={0.7}>
+    <TouchableOpacity style={[styles.row, { borderBottomColor: colors.hairline, backgroundColor: colors.background }]} onPress={onPress} activeOpacity={0.7}>
       {/* Avatar */}
       <View style={styles.avatarWrap}>
-        <View style={styles.avatarCircle}>
+        <View style={[styles.avatarCircle, { backgroundColor: colors.accent }]}>
           <Text style={styles.avatarText}>{getInitials(conv.other_user_name || '')}</Text>
         </View>
-        {hasUnread && <View style={styles.onlineDot} />}
+        {hasUnread && <View style={[styles.onlineDot, { borderColor: colors.background }]} />}
       </View>
 
       {/* Content */}
       <View style={styles.rowContent}>
         <View style={styles.rowTop}>
-          <Text style={[styles.rowName, hasUnread && styles.rowNameBold]} numberOfLines={1}>
+          <Text style={[styles.rowName, { color: colors.text }, hasUnread && styles.rowNameBold]} numberOfLines={1}>
             {conv.other_user_name || 'User'}
           </Text>
-          <Text style={styles.rowTime}>{formatRelativeTime(conv.last_message_at || conv.updated_at)}</Text>
+          <Text style={[styles.rowTime, { color: colors.mutedText }]}>{formatRelativeTime(conv.last_message_at || conv.updated_at)}</Text>
         </View>
         <View style={styles.rowBottom}>
           <Text
-            style={[styles.rowPreview, hasUnread && styles.rowPreviewBold]}
+            style={[styles.rowPreview, { color: colors.mutedText }, hasUnread && styles.rowPreviewBold]}
             numberOfLines={1}
           >
             {conv.last_message || conv.listing_title}
           </Text>
           {hasUnread && (
-            <View style={styles.badge}>
+            <View style={[styles.badge, { backgroundColor: colors.accent }]}>
               <Text style={styles.badgeText}>{conv.unread_count}</Text>
             </View>
           )}
         </View>
-        <Text style={styles.rowListing} numberOfLines={1}>
-          <Ionicons name="home-outline" size={11} color={COLORS.secondaryText} /> {conv.listing_title}
+        <Text style={[styles.rowListing, { color: colors.mutedText }]} numberOfLines={1}>
+          <Ionicons name="home-outline" size={11} color={colors.mutedText} /> {conv.listing_title}
         </Text>
       </View>
     </TouchableOpacity>
@@ -76,6 +78,7 @@ function ConversationRow({ conv, onPress }: { conv: Conversation; onPress: () =>
 export default function MessagesScreen() {
   const router = useRouter();
   const { user } = useAuth();
+  const { colors } = useTheme();
   const { conversations, loading, reload } = useConversations();
 
   const handlePress = useCallback((conv: Conversation) => {
@@ -84,38 +87,38 @@ export default function MessagesScreen() {
 
   if (!user) {
     return (
-      <SafeAreaView style={styles.container}>
+      <SafeAreaView style={[styles.container, { backgroundColor: colors.background }]}>
         <View style={styles.empty}>
-          <Ionicons name="chatbubbles-outline" size={48} color={COLORS.border} />
-          <Text style={styles.emptyTitle}>Sign in to see messages</Text>
+          <Ionicons name="chatbubbles-outline" size={48} color={colors.hairline} />
+          <Text style={[styles.emptyTitle, { color: colors.text }]}>Sign in to see messages</Text>
         </View>
       </SafeAreaView>
     );
   }
 
   return (
-    <SafeAreaView style={styles.container}>
+    <SafeAreaView style={[styles.container, { backgroundColor: colors.background }]}>
       {/* Header */}
-      <View style={styles.header}>
-        <Text style={styles.headerTitle}>Messages</Text>
+      <View style={[styles.header, { backgroundColor: colors.background, borderBottomColor: colors.hairline }]}>
+        <Text style={[styles.headerTitle, { color: colors.text }]}>Messages</Text>
         {conversations.length > 0 && (
-          <View style={styles.totalBadge}>
-            <Text style={styles.totalBadgeText}>{conversations.length}</Text>
+          <View style={[styles.totalBadge, { backgroundColor: colors.accentLight }]}>
+            <Text style={[styles.totalBadgeText, { color: colors.accent }]}>{conversations.length}</Text>
           </View>
         )}
       </View>
 
       {loading ? (
         <View style={styles.empty}>
-          <ActivityIndicator color={COLORS.brand} />
+          <ActivityIndicator color={colors.accent} />
         </View>
       ) : conversations.length === 0 ? (
         <View style={styles.empty}>
-          <View style={styles.emptyIcon}>
-            <Ionicons name="chatbubble-ellipses-outline" size={40} color={COLORS.brand} />
+          <View style={[styles.emptyIcon, { backgroundColor: colors.accentLight }]}>
+            <Ionicons name="chatbubble-ellipses-outline" size={40} color={colors.accent} />
           </View>
-          <Text style={styles.emptyTitle}>No conversations yet</Text>
-          <Text style={styles.emptySub}>
+          <Text style={[styles.emptyTitle, { color: colors.text }]}>No conversations yet</Text>
+          <Text style={[styles.emptySub, { color: colors.mutedText }]}>
             When you message a landlord or a renter contacts you, it'll appear here.
           </Text>
         </View>
@@ -126,10 +129,10 @@ export default function MessagesScreen() {
           renderItem={({ item }) => (
             <ConversationRow conv={item} onPress={() => handlePress(item)} />
           )}
-          ItemSeparatorComponent={() => <View style={styles.separator} />}
+          ItemSeparatorComponent={() => <View style={[styles.separator, { backgroundColor: colors.hairline }]} />}
           contentContainerStyle={{ paddingBottom: 120 }}
           refreshControl={
-            <RefreshControl refreshing={loading} onRefresh={reload} tintColor={COLORS.brand} />
+            <RefreshControl refreshing={loading} onRefresh={reload} tintColor={colors.accent} />
           }
           showsVerticalScrollIndicator={false}
         />
@@ -139,7 +142,7 @@ export default function MessagesScreen() {
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: COLORS.background },
+  container: { flex: 1 },
 
   header: {
     flexDirection: 'row',
@@ -147,17 +150,13 @@ const styles = StyleSheet.create({
     paddingHorizontal: SPACING.md,
     paddingVertical: SPACING.md,
     borderBottomWidth: 1,
-    borderBottomColor: COLORS.border,
-    backgroundColor: COLORS.surface || '#fff',
   },
   headerTitle: {
     fontSize: 22,
     fontFamily: FONT.bold,
-    color: COLORS.text,
     flex: 1,
   },
   totalBadge: {
-    backgroundColor: COLORS.accentLight,
     borderRadius: RADIUS.full,
     paddingHorizontal: 10,
     paddingVertical: 3,
@@ -165,7 +164,6 @@ const styles = StyleSheet.create({
   totalBadgeText: {
     fontSize: 13,
     fontFamily: FONT.bold,
-    color: COLORS.brand,
   },
 
   row: {
@@ -173,14 +171,12 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     paddingHorizontal: SPACING.md,
     paddingVertical: SPACING.sm + 4,
-    backgroundColor: COLORS.surface || '#fff',
   },
   avatarWrap: { position: 'relative', marginRight: SPACING.sm + 4 },
   avatarCircle: {
     width: 50,
     height: 50,
     borderRadius: 25,
-    backgroundColor: COLORS.brand,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -198,21 +194,19 @@ const styles = StyleSheet.create({
     borderRadius: 6,
     backgroundColor: '#22c55e',
     borderWidth: 2,
-    borderColor: COLORS.surface || '#fff',
   },
 
   rowContent: { flex: 1 },
   rowTop: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 3 },
-  rowName: { fontSize: 15, fontFamily: FONT.regular, color: COLORS.text, flex: 1, marginRight: 8 },
+  rowName: { fontSize: 15, fontFamily: FONT.regular, flex: 1, marginRight: 8 },
   rowNameBold: { fontFamily: FONT.bold },
-  rowTime: { fontSize: 12, fontFamily: FONT.regular, color: COLORS.secondaryText },
+  rowTime: { fontSize: 12, fontFamily: FONT.regular },
   rowBottom: { flexDirection: 'row', alignItems: 'center' },
-  rowPreview: { fontSize: 13, fontFamily: FONT.regular, color: COLORS.secondaryText, flex: 1, marginRight: 6 },
-  rowPreviewBold: { fontFamily: FONT.bold, color: COLORS.text },
-  rowListing: { fontSize: 11, fontFamily: FONT.regular, color: COLORS.secondaryText, marginTop: 2 },
+  rowPreview: { fontSize: 13, fontFamily: FONT.regular, flex: 1, marginRight: 6 },
+  rowPreviewBold: { fontFamily: FONT.bold },
+  rowListing: { fontSize: 11, fontFamily: FONT.regular, marginTop: 2 },
 
   badge: {
-    backgroundColor: COLORS.brand,
     borderRadius: RADIUS.full,
     minWidth: 20,
     height: 20,
@@ -222,18 +216,18 @@ const styles = StyleSheet.create({
   },
   badgeText: { color: '#fff', fontSize: 11, fontFamily: FONT.bold },
 
-  separator: { height: 1, backgroundColor: COLORS.border, marginLeft: 82 },
+  separator: { height: 1, marginLeft: 82 },
 
   empty: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: SPACING.xl },
   emptyIcon: {
     width: 80,
     height: 80,
     borderRadius: 40,
-    backgroundColor: COLORS.accentLight,
     alignItems: 'center',
     justifyContent: 'center',
     marginBottom: SPACING.md,
   },
-  emptyTitle: { fontSize: 18, fontFamily: FONT.bold, color: COLORS.text, marginBottom: 8 },
-  emptySub: { fontSize: 14, fontFamily: FONT.regular, color: COLORS.secondaryText, textAlign: 'center', lineHeight: 20 },
+  emptyTitle: { fontSize: 18, fontFamily: FONT.bold, marginBottom: 8 },
+  emptySub: { fontSize: 14, fontFamily: FONT.regular, textAlign: 'center', lineHeight: 20 },
 });
+

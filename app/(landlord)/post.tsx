@@ -11,6 +11,8 @@ import { supabase } from '../../src/lib/supabase';
 import { useToast } from '../../src/context/ToastContext';
 import { Ionicons } from '@expo/vector-icons';
 import { useVerificationStatus } from '../../src/hooks/useVerificationStatus';
+import { readAsStringAsync, EncodingType } from 'expo-file-system/legacy';
+import { decode as decodeBase64 } from 'base64-arraybuffer';
 
 export default function LandlordPostScreen() {
   const { user } = useAuth();
@@ -29,9 +31,11 @@ export default function LandlordPostScreen() {
   useEffect(() => {
     const fetchEditData = async () => {
       if (!editId) {
+        setInitialData(null);
         setIsLoadingEdit(false);
         return;
       }
+      setIsLoadingEdit(true);
       try {
         const { data, error } = await supabase
           .from('listings')
@@ -53,11 +57,6 @@ export default function LandlordPostScreen() {
   const handleSubmit = async (data: any) => {
     if (!user) { Alert.alert('Error', 'Not signed in'); return; }
 
-    if (verificationStatus !== 'verified') {
-      router.push('/(landlord)/verify-id');
-      return;
-    }
-
     setIsUploading(true);
     setUploadProgress('Preparing upload...');
 
@@ -67,7 +66,7 @@ export default function LandlordPostScreen() {
 
       for (let i = 0; i < mediaFiles.length; i++) {
         const uri = mediaFiles[i];
-        
+
         if (uri.startsWith('http')) {
           uploadedUrls.push(uri);
           continue;
@@ -75,23 +74,35 @@ export default function LandlordPostScreen() {
 
         setUploadProgress(`Uploading media ${i + 1} of ${mediaFiles.length}...`);
 
-        const fileExt = uri.split('.').pop()?.split('?')[0]?.toLowerCase() || 'jpg';
-        const isVideo = ['mp4', 'mov', 'm4v', '3gp', 'avi'].includes(fileExt) || uri.toLowerCase().includes('video');
-        const contentType = isVideo ? `video/${fileExt}` : `image/${fileExt}`;
-        
+        const lastSegment = uri.split('?')[0].split('/').pop() || '';
+        const dotMatch = lastSegment.match(/\.([a-z0-9]{2,5})$/i);
+        const isVideo =
+          (dotMatch ? ['mp4', 'mov', 'm4v', '3gp', 'avi', 'webm'].includes(dotMatch[1].toLowerCase()) : false) ||
+          uri.toLowerCase().includes('video');
+        const rawExt = dotMatch ? dotMatch[1].toLowerCase() : (isVideo ? 'mp4' : 'jpg');
+        const fileExt = rawExt === 'heif' ? 'heic' : rawExt;
+        const contentType = isVideo
+          ? `video/${fileExt === 'mov' ? 'quicktime' : fileExt}`
+          : fileExt === 'jpg' || fileExt === 'jpeg'
+            ? 'image/jpeg'
+            : `image/${fileExt}`;
+
         const fileName = `${user.id}/${Date.now()}-${Math.random().toString(36).substring(7)}.${fileExt}`;
 
-        const formData = new FormData();
-        formData.append('file', {
-          uri,
-          name: fileName,
-          type: contentType,
-        } as any);
+        let fileBytes: ArrayBuffer;
+        try {
+          const base64 = await readAsStringAsync(uri, { encoding: EncodingType.Base64 });
+          fileBytes = decodeBase64(base64);
+        } catch {
+          const response = await fetch(uri);
+          fileBytes = await response.arrayBuffer();
+        }
 
         const { error: uploadError } = await supabase.storage
           .from('listings')
-          .upload(fileName, formData, {
-            upsert: true
+          .upload(fileName, fileBytes, {
+            contentType,
+            upsert: true,
           });
 
         if (uploadError) {
@@ -111,8 +122,8 @@ export default function LandlordPostScreen() {
       const listingPayload = {
         landlord_id: user.id,
         landlord_name: user.user_metadata?.name ?? user.email,
-        title: data.title,
-        location: data.location,
+        title: data.title.trim(),
+        location: data.location.trim(),
         price: Number(data.price),
         property_type: data.type,
         type: data.type,
@@ -120,13 +131,13 @@ export default function LandlordPostScreen() {
         beds: Number(data.beds) || 0,
         baths: Number(data.baths) || 0,
         sqft: initialData?.sqft || 0,
-        description: data.description,
+        description: data.description.trim(),
         images: uploadedUrls,
         emoji: initialData?.emoji || '🏠',
         amenities: data.amenities ?? [],
         available: initialData?.available ?? true,
         status: initialData?.status ?? 'Available',
-        phone: data.phone,
+        phone: data.phone.trim(),
         latitude: data.coords?.latitude,
         longitude: data.coords?.longitude,
         completion_date: data.completion_date || null,
@@ -152,10 +163,9 @@ export default function LandlordPostScreen() {
       if (error) throw error;
 
       showToast(editId ? 'Listing updated successfully!' : 'Listing posted successfully!', 'success');
+      setInitialData(null);
       setFormKey(k => k + 1);
-      if (editId) {
-        router.back();
-      }
+      router.replace('/(landlord-tabs)/dashboard');
     } catch (err: any) {
       console.error('Submit error:', err);
       Alert.alert('Error', err.message ?? 'Failed to post listing');
@@ -175,16 +185,30 @@ export default function LandlordPostScreen() {
 
   return (
     <SafeAreaView style={[styles.container, { backgroundColor: colors.background }]}>
-      <View style={styles.header}>
-        <Text variant="h1" bold color={colors.accent}>
-          {editId ? 'Edit Listing 🏠' : 'Post a Listing 🏠'}
-        </Text>
-        <Text variant="small" color={colors.mutedText} style={{ marginTop: 2 }}>
-          {editId ? 'Update details about your property' : 'Fill in the details about your property'}
-        </Text>
+      <View style={[styles.header, { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }]}>
+        <View style={{ flex: 1 }}>
+          <Text variant="h1" bold color={colors.accent}>
+            {editId ? 'Edit Listing 🏠' : 'Post a Listing 🏠'}
+          </Text>
+          <Text variant="small" color={colors.mutedText} style={{ marginTop: 2 }}>
+            {editId ? 'Update details about your property' : 'Fill in the details about your property'}
+          </Text>
+        </View>
+        {editId ? (
+          <TouchableOpacity
+            onPress={() => {
+              router.setParams({ editId: undefined });
+              setInitialData(null);
+              router.replace('/(landlord-tabs)/dashboard');
+            }}
+            style={{ paddingHorizontal: 12, paddingVertical: 6, borderRadius: RADIUS.full, backgroundColor: colors.surfaceAlt }}
+          >
+            <Text variant="small" bold color={colors.text}>Cancel</Text>
+          </TouchableOpacity>
+        ) : null}
       </View>
 
-      {/* Verification status banner */}
+      {/* Optional LinkedIn-style verification prompt */}
       {!verifLoading && verificationStatus !== 'verified' && (
         <TouchableOpacity
           style={[
@@ -197,20 +221,22 @@ export default function LandlordPostScreen() {
           activeOpacity={0.8}
         >
           <Ionicons
-            name={verificationStatus === 'pending' ? 'time-outline' : 'shield-outline'}
+            name={verificationStatus === 'pending' ? 'time-outline' : 'shield-checkmark-outline'}
             size={18}
             color={verificationStatus === 'pending' ? colors.warning : verificationStatus === 'rejected' ? colors.error : colors.accent}
           />
           <View style={{ flex: 1 }}>
             <Text variant="small" bold color={verificationStatus === 'pending' ? colors.warning : verificationStatus === 'rejected' ? colors.error : colors.accent}>
-              {verificationStatus === 'pending' ? 'Verification Under Review' :
-               verificationStatus === 'rejected' ? 'Verification Rejected — Retry' :
-               'Identity Verification Required'}
+              {verificationStatus === 'pending' ? 'ID Verification Under Review' :
+               verificationStatus === 'rejected' ? 'ID Verification Rejected — Retry' :
+               'Get Verified Badge (Optional · Free)'}
             </Text>
             <Text variant="small" color={colors.mutedText}>
               {verificationStatus === 'pending'
-                ? 'We\'ll notify you once approved. Tap for status.'
-                : 'Tap to verify your ID before posting a listing.'}
+                ? 'You can keep posting! Once approved, your profile & listings get the ✓ badge.'
+                : verificationStatus === 'rejected'
+                ? 'You can still post listings, or tap to resubmit your ID for the ✓ badge.'
+                : 'You can post without verifying. Verify anytime for free to earn the ✓ badge.'}
             </Text>
           </View>
           <Ionicons name="chevron-forward" size={16} color={colors.accent} />

@@ -11,7 +11,8 @@ import {
   Animated,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { COLORS, RADIUS, SPACING, FONT } from '../constants/theme';
+import { RADIUS, SPACING, FONT } from '../constants/theme';
+import { useTheme } from '../hooks/useTheme';
 import { Text } from './ui/Typography';
 import { useChatMessages, Message } from '../hooks/useMessages';
 import { useAuth } from '../context/AuthContext';
@@ -60,6 +61,7 @@ function formatDateHeader(iso: string) {
 
 export const ChatBox: React.FC<Props> = ({ conversationId, otherUserName, listingTitle }) => {
   const { user } = useAuth();
+  const { colors } = useTheme();
   const insets = useSafeAreaInsets();
   const { messages, loading, sending, sendMessage } = useChatMessages(conversationId);
   const [inputText, setInputText] = useState('');
@@ -113,27 +115,32 @@ export const ChatBox: React.FC<Props> = ({ conversationId, otherUserName, listin
     if (item.type === 'date') {
       return (
         <View style={styles.dateHeader}>
-          <View style={styles.datePill}>
-            <Text style={styles.dateText}>{formatDateHeader(item.date)}</Text>
+          <View style={[styles.datePill, { backgroundColor: colors.surfaceAlt }]}>
+            <Text style={[styles.dateText, { color: colors.mutedText }]}>{formatDateHeader(item.date)}</Text>
           </View>
         </View>
       );
     }
 
     const isMe = item.sender_id === user?.id;
-    const isRead = isMe && !!item.read_at;
+    const isRead = isMe && !!item.is_read;
 
     return (
       <View style={[styles.messageRow, isMe ? styles.rowRight : styles.rowLeft]}>
         {!isMe && (
           <Avatar name={otherUserName} size={28} />
         )}
-        <View style={[styles.bubble, isMe ? styles.bubbleMe : styles.bubbleThem]}>
-          <Text style={[styles.bubbleText, { color: isMe ? '#fff' : COLORS.text }]}>
-            {item.body}
+        <View style={[
+          styles.bubble,
+          isMe
+            ? [styles.bubbleMe, { backgroundColor: colors.accent }]
+            : [styles.bubbleThem, { backgroundColor: colors.surface, borderColor: colors.hairline }]
+        ]}>
+          <Text style={[styles.bubbleText, { color: isMe ? '#fff' : colors.text }]}>
+            {item.text}
           </Text>
           <View style={styles.bubbleMeta}>
-            <Text style={[styles.timeText, { color: isMe ? 'rgba(255,255,255,0.65)' : COLORS.secondaryText }]}>
+            <Text style={[styles.timeText, { color: isMe ? 'rgba(255,255,255,0.65)' : colors.mutedText }]}>
               {formatTime(item.created_at)}
             </Text>
             {isMe && (
@@ -152,8 +159,8 @@ export const ChatBox: React.FC<Props> = ({ conversationId, otherUserName, listin
 
   if (loading) {
     return (
-      <View style={styles.centered}>
-        <ActivityIndicator color={COLORS.brand} />
+      <View style={[styles.centered, { backgroundColor: colors.background }]}>
+        <ActivityIndicator color={colors.accent} />
       </View>
     );
   }
@@ -161,25 +168,25 @@ export const ChatBox: React.FC<Props> = ({ conversationId, otherUserName, listin
   return (
     <KeyboardAvoidingView
       behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
-      style={styles.container}
+      style={[styles.container, { backgroundColor: colors.background }]}
       keyboardVerticalOffset={Platform.OS === 'ios' ? 90 : 0}
     >
       {/* Listing context bar */}
       {listingTitle && (
-        <View style={styles.contextBar}>
-          <Ionicons name="home-outline" size={14} color={COLORS.brand} style={{ marginRight: 6 }} />
-          <Text style={styles.contextText} numberOfLines={1}>{listingTitle}</Text>
+        <View style={[styles.contextBar, { backgroundColor: colors.surface, borderBottomColor: colors.hairline }]}>
+          <Ionicons name="home-outline" size={14} color={colors.accent} style={{ marginRight: 6 }} />
+          <Text style={[styles.contextText, { color: colors.mutedText }]} numberOfLines={1}>{listingTitle}</Text>
         </View>
       )}
 
       {/* Empty state */}
       {messages.length === 0 && (
         <View style={styles.emptyState}>
-          <View style={styles.emptyIcon}>
-            <Ionicons name="chatbubbles-outline" size={40} color={COLORS.brand} />
+          <View style={[styles.emptyIcon, { backgroundColor: colors.accentLight }]}>
+            <Ionicons name="chatbubbles-outline" size={40} color={colors.accent} />
           </View>
-          <Text style={styles.emptyTitle}>Start the conversation</Text>
-          <Text style={styles.emptySubtitle}>
+          <Text style={[styles.emptyTitle, { color: colors.text }]}>Start the conversation</Text>
+          <Text style={[styles.emptySubtitle, { color: colors.mutedText }]}>
             Ask about viewings, availability or anything else.
           </Text>
         </View>
@@ -195,11 +202,11 @@ export const ChatBox: React.FC<Props> = ({ conversationId, otherUserName, listin
       />
 
       {/* Input Area */}
-      <View style={[styles.inputArea, { paddingBottom: Math.max(insets.bottom, 12) }]}>
+      <View style={[styles.inputArea, { backgroundColor: colors.background, paddingBottom: Math.max(insets.bottom, 12) }]}>
         <TextInput
-          style={styles.input}
+          style={[styles.input, { backgroundColor: colors.surface, borderColor: colors.hairline, color: colors.text }]}
           placeholder="Message…"
-          placeholderTextColor={COLORS.secondaryText}
+          placeholderTextColor={colors.mutedText}
           value={inputText}
           onChangeText={setInputText}
           multiline
@@ -207,7 +214,7 @@ export const ChatBox: React.FC<Props> = ({ conversationId, otherUserName, listin
         />
         <Animated.View style={{ transform: [{ scale: sendScale }] }}>
           <TouchableOpacity
-            style={[styles.sendBtn, (!inputText.trim() || sending) && styles.sendBtnDisabled]}
+            style={[styles.sendBtn, { backgroundColor: colors.accent }, (!inputText.trim() || sending) && styles.sendBtnDisabled]}
             onPress={handleSend}
             disabled={!inputText.trim() || sending}
             activeOpacity={0.8}
@@ -224,7 +231,7 @@ export const ChatBox: React.FC<Props> = ({ conversationId, otherUserName, listin
 };
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: COLORS.background },
+  container: { flex: 1 },
   centered: { flex: 1, alignItems: 'center', justifyContent: 'center' },
 
   contextBar: {
@@ -232,14 +239,11 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     paddingHorizontal: SPACING.md,
     paddingVertical: 8,
-    backgroundColor: COLORS.surface || '#fff',
     borderBottomWidth: 1,
-    borderBottomColor: COLORS.border,
   },
   contextText: {
     fontSize: 12,
     fontFamily: FONT.regular,
-    color: COLORS.secondaryText,
     flex: 1,
   },
 
@@ -253,7 +257,6 @@ const styles = StyleSheet.create({
     marginVertical: SPACING.sm,
   },
   datePill: {
-    backgroundColor: COLORS.border,
     borderRadius: RADIUS.full,
     paddingHorizontal: SPACING.md,
     paddingVertical: 3,
@@ -261,7 +264,6 @@ const styles = StyleSheet.create({
   dateText: {
     fontSize: 11,
     fontFamily: FONT.regular,
-    color: COLORS.secondaryText,
   },
 
   messageRow: {
@@ -285,14 +287,11 @@ const styles = StyleSheet.create({
     borderRadius: RADIUS.lg,
   },
   bubbleMe: {
-    backgroundColor: COLORS.brand,
     borderBottomRightRadius: 4,
   },
   bubbleThem: {
-    backgroundColor: COLORS.surface || '#fff',
     borderBottomLeftRadius: 4,
     borderWidth: 1,
-    borderColor: COLORS.border,
   },
   bubbleText: {
     fontSize: 15,
@@ -320,7 +319,6 @@ const styles = StyleSheet.create({
     width: 72,
     height: 72,
     borderRadius: 36,
-    backgroundColor: COLORS.accentLight,
     alignItems: 'center',
     justifyContent: 'center',
     marginBottom: SPACING.md,
@@ -328,13 +326,11 @@ const styles = StyleSheet.create({
   emptyTitle: {
     fontSize: 18,
     fontFamily: FONT.bold,
-    color: COLORS.text,
     marginBottom: 6,
   },
   emptySubtitle: {
     fontSize: 14,
     fontFamily: FONT.regular,
-    color: COLORS.secondaryText,
     textAlign: 'center',
     lineHeight: 20,
   },
@@ -344,24 +340,20 @@ const styles = StyleSheet.create({
     alignItems: 'flex-end',
     paddingHorizontal: SPACING.md,
     paddingTop: 8,
-    backgroundColor: COLORS.background,
     gap: 10,
   },
   input: {
     flex: 1,
     minHeight: 50,
     maxHeight: 125,
-    backgroundColor: COLORS.surface || '#fff',
     borderRadius: 25,
     borderWidth: 1,
-    borderColor: COLORS.border,
     paddingHorizontal: 18,
     paddingTop: 12,
     paddingBottom: 12,
     fontSize: 16,
     lineHeight: 22,
     fontFamily: FONT.regular,
-    color: COLORS.text,
     shadowColor: '#000',
     shadowOffset: { width: 0, height: 1 },
     shadowOpacity: 0.05,
@@ -372,18 +364,16 @@ const styles = StyleSheet.create({
     width: 50,
     height: 50,
     borderRadius: 25,
-    backgroundColor: COLORS.brand,
     alignItems: 'center',
     justifyContent: 'center',
-    shadowColor: COLORS.brand,
     shadowOffset: { width: 0, height: 2 },
     shadowOpacity: 0.2,
     shadowRadius: 4,
     elevation: 2,
   },
   sendBtnDisabled: {
-    backgroundColor: COLORS.border,
     shadowOpacity: 0,
     elevation: 0,
   },
 });
+

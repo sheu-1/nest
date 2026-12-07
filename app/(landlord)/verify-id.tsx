@@ -12,12 +12,14 @@ import {
   Image,
 } from 'react-native';
 import * as ImagePicker from 'expo-image-picker';
+import * as WebBrowser from 'expo-web-browser';
 
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { Text } from '../../src/components/ui/Typography';
 import { COLORS, SPACING, RADIUS } from '../../src/constants/theme';
+import { useTheme } from '../../src/hooks/useTheme';
 import { useAuth } from '../../src/context/AuthContext';
 import { supabase } from '../../src/lib/supabase';
 import { useVerificationStatus } from '../../src/hooks/useVerificationStatus';
@@ -150,6 +152,7 @@ const dotStyles = StyleSheet.create({
 export default function VerifyIdScreen() {
   const router = useRouter();
   const { user } = useAuth();
+  const { colors } = useTheme();
   const { status, record, isLoading: statusLoading, refresh } = useVerificationStatus();
 
   const [step, setStep] = useState<ScreenStep>('status');
@@ -163,6 +166,48 @@ export default function VerifyIdScreen() {
   // ID photo upload state
   const [selectedDocType, setSelectedDocType] = useState<'national_id' | 'passport' | 'drivers_license'>('national_id');
   const [selectedImageUri, setSelectedImageUri] = useState<string | null>(null);
+  const [docNumberInput, setDocNumberInput] = useState('');
+  const [diditLoading, setDiditLoading] = useState(false);
+
+  // ── Didit KYC Verification (Free automated check) ────────────────────────────
+  const handleStartDiditVerification = async () => {
+    if (!user) return;
+    setDiditLoading(true);
+    try {
+      const { data, error } = await supabase.functions.invoke('didit-create-session', {
+        body: { documentType: selectedDocType },
+      });
+      if (error) throw error;
+      if (data?.error) throw new Error(data.error);
+
+      if (data?.status === 'verified') {
+        await refresh();
+        setStep('success');
+        return;
+      }
+
+      if (!data?.url) {
+        throw new Error('Could not obtain verification link from Didit.');
+      }
+
+      await WebBrowser.openAuthSessionAsync(
+        data.url,
+        'nest-app://(landlord)/verify-id',
+      );
+
+      // Refresh status from Supabase after returning from Didit
+      await refresh();
+      setStep('status');
+    } catch (err: any) {
+      console.error('Didit start error:', err);
+      Alert.alert(
+        'Verification Unavailable',
+        err?.message || 'Could not start Didit verification. You can still upload your ID photo below for free review.',
+      );
+    } finally {
+      setDiditLoading(false);
+    }
+  };
 
   // Pulse animation for success icon
   const pulseAnim = useRef(new Animated.Value(0.85)).current;
@@ -311,7 +356,7 @@ export default function VerifyIdScreen() {
 
       // Read file as base64, then convert to Uint8Array for upload
       // This avoids the "unsupported formDataPart" error from broken RN FormData
-      const { readAsStringAsync, EncodingType } = await import('expo-file-system');
+      const { readAsStringAsync, EncodingType } = await import('expo-file-system/legacy');
       const base64 = await readAsStringAsync(selectedImageUri, {
         encoding: EncodingType.Base64,
       });
@@ -338,18 +383,23 @@ export default function VerifyIdScreen() {
         .upsert({
           user_id: user.id,
           document_type: selectedDocType,
+          extracted_id_number: docNumberInput.trim() || null,
           status: 'pending',
           storage_path: filePath,
-          raw_response: { method: 'manual_upload', timestamp: new Date().toISOString() },
+          raw_response: { method: 'free_manual_upload', timestamp: new Date().toISOString() },
           updated_at: new Date().toISOString(),
         }, { onConflict: 'user_id' });
 
       if (verifError) throw verifError;
 
-      // Update profile status → pending
+      // Update profile status → pending (and id_number if entered)
+      const profileUpdates: Record<string, any> = { verification_status: 'pending' };
+      if (docNumberInput.trim()) {
+        profileUpdates.id_number = docNumberInput.trim();
+      }
       await supabase
         .from('profiles')
-        .update({ verification_status: 'pending' })
+        .update(profileUpdates)
         .eq('id', user.id);
 
       await refresh();
@@ -365,20 +415,20 @@ export default function VerifyIdScreen() {
   // ── Loading gate ────────────────────────────────────────────────────────────
   if (statusLoading) {
     return (
-      <SafeAreaView style={styles.container}>
-        <ActivityIndicator size="large" color={COLORS.brand} style={{ flex: 1 }} />
+      <SafeAreaView style={[styles.container, { backgroundColor: colors.background }]}>
+        <ActivityIndicator size="large" color={colors.accent} style={{ flex: 1 }} />
       </SafeAreaView>
     );
   }
 
   return (
-    <SafeAreaView style={styles.container}>
+    <SafeAreaView style={[styles.container, { backgroundColor: colors.background }]}>
       {/* ── Header ─────────────────────────────────────────────────────────── */}
-      <View style={styles.header}>
-        <TouchableOpacity onPress={() => router.back()} style={styles.backBtn} hitSlop={14}>
-          <Ionicons name="arrow-back" size={22} color={COLORS.brand} />
+      <View style={[styles.header, { backgroundColor: colors.background, borderBottomColor: colors.hairline }]}>
+        <TouchableOpacity onPress={() => router.back()} style={[styles.backBtn, { backgroundColor: colors.surfaceAlt }]} hitSlop={14}>
+          <Ionicons name="arrow-back" size={22} color={colors.text} />
         </TouchableOpacity>
-        <Text variant="h2" bold>Verification</Text>
+        <Text variant="h2" bold color={colors.text}>Verification</Text>
         <View style={{ width: 40 }} />
       </View>
 
@@ -390,38 +440,38 @@ export default function VerifyIdScreen() {
             <View style={[
               styles.iconRing,
               status === 'verified' ? styles.iconRingBrand :
-              status === 'pending'  ? styles.iconRingAmber : styles.iconRingGray,
+                status === 'pending' ? styles.iconRingAmber : styles.iconRingGray,
             ]}>
               <Ionicons
                 name={
                   status === 'verified' ? 'phone-portrait' :
-                  status === 'pending'  ? 'time' : 'shield-outline'
+                    status === 'pending' ? 'time' : 'shield-outline'
                 }
                 size={44}
                 color={
                   status === 'verified' ? COLORS.brand :
-                  status === 'pending'  ? '#FFA500' : COLORS.secondaryText
+                    status === 'pending' ? '#FFA500' : COLORS.secondaryText
                 }
               />
             </View>
 
             <Text variant="h2" bold style={styles.statusTitle}>
               {status === 'verified' ? 'Identity Verified ✓' :
-               status === 'pending'  ? 'Under Review'        :
-               status === 'rejected' ? 'Verification Failed' :
-               'Verify Your Identity'}
+                status === 'pending' ? 'Under Review' :
+                  status === 'rejected' ? 'Verification Failed' :
+                    'Verify Your Identity'}
             </Text>
 
             <VerificationBadge status={status} />
 
             <Text variant="body" color={COLORS.secondaryText} style={styles.statusDesc}>
               {status === 'verified'
-                ? `Verified via ${maskPhone(record?.verified_phone ?? e164Phone)}. You can post listings freely.`
+                ? 'Your profile and listings display the blue ✓ verified badge.'
                 : status === 'pending'
-                ? 'Your verification is being processed. This usually resolves quickly.'
-                : status === 'rejected'
-                ? 'Verification failed. Please try again with a different number.'
-                : "Choose how you'd like to verify your identity to start posting listings."}
+                  ? 'Your verification is under review. You can keep posting listings while we review it.'
+                  : status === 'rejected'
+                    ? (record?.rejection_reason || 'Verification was not approved. You can retry anytime with a clearer photo or still list without the badge.')
+                    : 'Verification is completely free and optional. You can post listings without verifying, or verify your ID to earn the blue ✓ badge on your profile and listings.'}
             </Text>
 
             {status === 'unverified' && (
@@ -458,44 +508,72 @@ export default function VerifyIdScreen() {
       {/* ── STEP: METHOD PICKER ─────────────────────────────────────────────── */}
       {step === 'method_pick' && (
         <ScrollView contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
-          <Text variant="h3" bold style={styles.stepTitle}>Choose Verification Method</Text>
+          <Text variant="h3" bold style={styles.stepTitle}>Get Your Verified Badge (Free)</Text>
           <Text variant="body" color={COLORS.secondaryText} style={styles.stepDesc}>
-            Pick the option that works best for you. Both are completely free.
+            Verification is 100% free and optional. Choose how to verify your identity to display the blue ✓ badge on your profile and listings.
           </Text>
 
-          {/* Option 1: Phone OTP — instant */}
-          <TouchableOpacity style={styles.methodCard} onPress={() => setStep('phone_input')} activeOpacity={0.82}>
-            <View style={[styles.methodIcon, { backgroundColor: 'rgba(255,111,0,0.12)' }]}>
-              <Ionicons name="phone-portrait" size={28} color={COLORS.brand} />
+          {/* Option 1: Didit Automated KYC — instant & free */}
+          <TouchableOpacity
+            style={[styles.methodCard, { borderColor: '#1877F2' }]}
+            onPress={handleStartDiditVerification}
+            disabled={diditLoading}
+            activeOpacity={0.82}
+          >
+            <View style={[styles.methodIcon, { backgroundColor: '#E8F4FD' }]}>
+              {diditLoading ? (
+                <ActivityIndicator size="small" color="#1877F2" />
+              ) : (
+                <Ionicons name="shield-checkmark" size={28} color="#1877F2" />
+              )}
             </View>
             <View style={{ flex: 1 }}>
-              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-                <Text variant="body" bold>Phone SMS Code</Text>
-                <View style={styles.instantBadge}>
-                  <Text variant="small" bold style={{ color: '#fff', fontSize: 10 }}>INSTANT</Text>
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+                <Text variant="body" bold>Instant ID Check (Didit)</Text>
+                <View style={[styles.instantBadge, { backgroundColor: '#1877F2' }]}>
+                  <Text variant="small" bold style={{ color: '#fff', fontSize: 10 }}>FREE · INSTANT ✓</Text>
                 </View>
               </View>
               <Text variant="small" color={COLORS.secondaryText} style={{ marginTop: 3, lineHeight: 18 }}>
-                Get a 6-digit code by SMS. Verified immediately — no waiting.
+                Verify in ~1 minute with your ID & selfie via Didit. Earn your blue ✓ badge automatically.
               </Text>
             </View>
             <Ionicons name="chevron-forward" size={18} color={COLORS.secondaryText} />
           </TouchableOpacity>
 
-          {/* Option 2: ID Photo Upload — admin review */}
+          {/* Option 2: ID Photo Upload — free admin review */}
           <TouchableOpacity style={styles.methodCard} onPress={() => setStep('id_upload')} activeOpacity={0.82}>
-            <View style={[styles.methodIcon, { backgroundColor: '#E8F4FD' }]}>
-              <Ionicons name="card" size={28} color="#1877F2" />
+            <View style={[styles.methodIcon, { backgroundColor: '#ECFDF5' }]}>
+              <Ionicons name="card" size={28} color="#0B6B4F" />
             </View>
             <View style={{ flex: 1 }}>
-              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-                <Text variant="body" bold>ID Document Upload</Text>
-                <View style={[styles.instantBadge, { backgroundColor: '#1877F2' }]}>
-                  <Text variant="small" bold style={{ color: '#fff', fontSize: 10 }}>BLUE BADGE</Text>
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+                <Text variant="body" bold>Manual ID Upload</Text>
+                <View style={[styles.instantBadge, { backgroundColor: '#0B6B4F' }]}>
+                  <Text variant="small" bold style={{ color: '#fff', fontSize: 10 }}>FREE · REVIEW</Text>
                 </View>
               </View>
               <Text variant="small" color={COLORS.secondaryText} style={{ marginTop: 3, lineHeight: 18 }}>
-                Upload your National ID or Passport. Get the ✓ verified badge within 24h.
+                Upload your National ID, Passport, or License for free team review.
+              </Text>
+            </View>
+            <Ionicons name="chevron-forward" size={18} color={COLORS.secondaryText} />
+          </TouchableOpacity>
+
+          {/* Option 2: Phone OTP — optional if enabled */}
+          <TouchableOpacity style={styles.methodCard} onPress={() => setStep('phone_input')} activeOpacity={0.82}>
+            <View style={[styles.methodIcon, { backgroundColor: 'rgba(255,111,0,0.12)' }]}>
+              <Ionicons name="phone-portrait" size={28} color={COLORS.brand} />
+            </View>
+            <View style={{ flex: 1 }}>
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+                <Text variant="body" bold>Phone SMS Code</Text>
+                <View style={styles.instantBadge}>
+                  <Text variant="small" bold style={{ color: '#fff', fontSize: 10 }}>SMS OTP</Text>
+                </View>
+              </View>
+              <Text variant="small" color={COLORS.secondaryText} style={{ marginTop: 3, lineHeight: 18 }}>
+                Verify with a 6-digit SMS code sent to your Kenyan phone number.
               </Text>
             </View>
             <Ionicons name="chevron-forward" size={18} color={COLORS.secondaryText} />
@@ -535,6 +613,16 @@ export default function VerifyIdScreen() {
             ))}
           </View>
 
+          <Text variant="small" bold style={{ marginBottom: SPACING.xs, color: COLORS.text }}>ID / Document Number (Optional)</Text>
+          <TextInput
+            style={[styles.phoneRow, { paddingHorizontal: SPACING.md, paddingVertical: SPACING.sm + 4, fontSize: 15, color: COLORS.text, marginBottom: SPACING.lg }]}
+            placeholder="e.g. 12345678 or Passport No."
+            placeholderTextColor={COLORS.secondaryText}
+            value={docNumberInput}
+            onChangeText={setDocNumberInput}
+            autoCapitalize="characters"
+          />
+
           {/* Image preview / pick area */}
           {selectedImageUri ? (
             <View style={styles.imagePreviewContainer}>
@@ -571,9 +659,9 @@ export default function VerifyIdScreen() {
             {isLoading
               ? <ActivityIndicator color="#fff" size="small" />
               : <>
-                  <Ionicons name="cloud-upload-outline" size={18} color="#fff" style={{ marginRight: 8 }} />
-                  <Text variant="body" bold style={{ color: '#fff' }}>Submit for Review</Text>
-                </>
+                <Ionicons name="cloud-upload-outline" size={18} color="#fff" style={{ marginRight: 8 }} />
+                <Text variant="body" bold style={{ color: '#fff' }}>Submit for Review</Text>
+              </>
             }
           </TouchableOpacity>
 
@@ -627,9 +715,9 @@ export default function VerifyIdScreen() {
             {isLoading
               ? <ActivityIndicator color="#fff" size="small" />
               : <>
-                  <Text variant="body" bold style={{ color: '#fff' }}>Send Verification Code</Text>
-                  <Ionicons name="send" size={16} color="#fff" style={{ marginLeft: 8 }} />
-                </>
+                <Text variant="body" bold style={{ color: '#fff' }}>Send Verification Code</Text>
+                <Ionicons name="send" size={16} color="#fff" style={{ marginLeft: 8 }} />
+              </>
             }
           </TouchableOpacity>
         </ScrollView>
@@ -657,9 +745,9 @@ export default function VerifyIdScreen() {
             {isLoading
               ? <ActivityIndicator color="#fff" size="small" />
               : <>
-                  <Ionicons name="checkmark-circle-outline" size={18} color="#fff" style={{ marginRight: 8 }} />
-                  <Text variant="body" bold style={{ color: '#fff' }}>Verify Code</Text>
-                </>
+                <Ionicons name="checkmark-circle-outline" size={18} color="#fff" style={{ marginRight: 8 }} />
+                <Text variant="body" bold style={{ color: '#fff' }}>Verify Code</Text>
+              </>
             }
           </TouchableOpacity>
 

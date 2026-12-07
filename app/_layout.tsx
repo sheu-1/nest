@@ -21,8 +21,20 @@ import { SafeAreaProvider } from 'react-native-safe-area-context';
 import SplashScreen from '../src/components/ui/SplashScreen';
 import { useNotifications } from '../src/hooks/useNotifications';
 
+import { ThemeProvider, useTheme } from '../src/context/ThemeContext';
+import { StatusBar } from 'expo-status-bar';
+
+// Initialize Google Mobile Ads SDK safely (no-op in Expo Go / web)
+try {
+  const mobileAds = require('react-native-google-mobile-ads').default;
+  mobileAds().initialize().catch(() => {});
+} catch {
+  // Ignore if native module isn't available
+}
+
 function RootLayoutNav() {
   const { user, isLoading, onboardingCompleted, role } = useAuth();
+  const { colors, isDark } = useTheme();
   const segments = useSegments() as string[];
   const router = useRouter();
   useNotifications(); // Register device for push notifications
@@ -31,7 +43,11 @@ function RootLayoutNav() {
   const splashOpacity = useRef(new Animated.Value(1)).current;
 
   useEffect(() => {
-    // Hold splash screen for 3.2 seconds, then smoothly fade out over 500ms
+    // Wait for auth to finish loading before starting the splash countdown.
+    // This guarantees the splash always covers the auth check + initial navigation,
+    // preventing any onboarding screen from flashing when the user is already logged in.
+    if (isLoading) return;
+
     const timer = setTimeout(() => {
       Animated.timing(splashOpacity, {
         toValue: 0,
@@ -40,10 +56,10 @@ function RootLayoutNav() {
       }).start(() => {
         setShowSplash(false);
       });
-    }, 3200);
+    }, 1800);
 
     return () => clearTimeout(timer);
-  }, []);
+  }, [isLoading]);
 
   const extractTokensFromUrl = (url: string) => {
     let tokenPart = '';
@@ -134,14 +150,14 @@ function RootLayoutNav() {
       return;
     }
 
-    // 3. Logged-out / new user (!user)
+    // 3. Logged-out / guest user (!user)
     if (!user) {
-      // First-time or logged-out user starting at root → go through onboarding
+      // First-time user → welcome onboarding; returning guest → browse directly without auth
       if (isRoot) {
-        router.replace('/(onboarding)/welcome');
+        router.replace(onboardingCompleted ? '/(tenant-tabs)/browse' : '/(onboarding)/welcome');
         return;
       }
-      // Guest browsing tenant-tabs is permitted
+      // Guest browsing tenant-tabs (Explore, Map, Saved, etc.) is permitted without auth
       if (inTenantTabs) {
         return;
       }
@@ -150,8 +166,8 @@ function RootLayoutNav() {
         router.replace('/(auth)/sign-in');
         return;
       }
-      // Any other screen for logged-out user → welcome screen
-      router.replace('/(onboarding)/welcome');
+      // Any other screen for logged-out user → browse if onboarded, else welcome
+      router.replace(onboardingCompleted ? '/(tenant-tabs)/browse' : '/(onboarding)/welcome');
       return;
     }
 
@@ -172,11 +188,19 @@ function RootLayoutNav() {
         return;
       }
     }
-  }, [user, isLoading, onboardingCompleted, role, segments, showSplash]);
+  }, [user, isLoading, showSplash, onboardingCompleted, role, segments]);
 
   return (
-    <View style={{ flex: 1 }}>
-      <Stack screenOptions={{ headerShown: false }}>
+    <View style={{ flex: 1, backgroundColor: colors.background }}>
+      <StatusBar style={isDark ? 'light' : 'dark'} />
+      <Stack
+        initialRouteName="index"
+        screenOptions={{
+          headerShown: false,
+          contentStyle: { backgroundColor: colors.background },
+        }}
+      >
+        <Stack.Screen name="index" />
         <Stack.Screen name="(onboarding)" />
         <Stack.Screen name="(auth)" />
         <Stack.Screen name="(tenant-tabs)" />
@@ -208,13 +232,15 @@ export default function RootLayout() {
   return (
     <SafeAreaProvider>
       <GestureHandlerRootView style={{ flex: 1 }}>
-        <AuthProvider>
-          <TabVisibilityProvider>
-            <ToastProvider>
-              <RootLayoutNav />
-            </ToastProvider>
-          </TabVisibilityProvider>
-        </AuthProvider>
+        <ThemeProvider>
+          <AuthProvider>
+            <TabVisibilityProvider>
+              <ToastProvider>
+                <RootLayoutNav />
+              </ToastProvider>
+            </TabVisibilityProvider>
+          </AuthProvider>
+        </ThemeProvider>
       </GestureHandlerRootView>
     </SafeAreaProvider>
   );
