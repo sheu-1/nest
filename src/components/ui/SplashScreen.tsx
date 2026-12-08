@@ -136,7 +136,7 @@ export default function SplashScreen() {
           <NestBrandMark />
           <Text style={styles.wordmark}>nest</Text>
           <Text style={styles.subtitle}>
-            Homes across Kenya, straight{'\n'}from the landlord.
+            Homes across Kenya, straight{'\n'}from the owner.
           </Text>
         </Animated.View>
 

@@ -21,8 +21,6 @@ import { Button } from '../../src/components/ui/Button';
 import { useToast } from '../../src/context/ToastContext';
 import { storage } from '../../src/utils/storage';
 import { supabase } from '../../src/lib/supabase';
-import { useVerificationStatus } from '../../src/hooks/useVerificationStatus';
-import { VerificationBadge, VerifiedCheckmark } from '../../src/components/ui/VerificationBadge';
 
 const NOTIFICATIONS_KEY = '@nest_pref_notifications';
 const SHOW_PHONE_KEY = '@nest_pref_show_phone';
@@ -158,11 +156,11 @@ export default function ProfileScreen() {
   const { showToast } = useToast();
   const { colors, isDark, setMode } = useTheme();
 
-  const { status: verificationStatus, refresh: refreshVerification } = useVerificationStatus();
   const [followersCount, setFollowersCount] = useState(0);
   const [notifications, setNotifications] = useState(true);
   const [showPhone, setShowPhone] = useState(false);
   const [showChangePassword, setShowChangePassword] = useState(false);
+  const [isDeletingAccount, setIsDeletingAccount] = useState(false);
 
   const loadFollowers = useCallback(async () => {
     if (!user) {
@@ -185,8 +183,7 @@ export default function ProfileScreen() {
   useFocusEffect(
     useCallback(() => {
       loadFollowers();
-      refreshVerification();
-    }, [loadFollowers, refreshVerification])
+    }, [loadFollowers])
   );
 
   useEffect(() => {
@@ -279,6 +276,36 @@ export default function ProfileScreen() {
     );
   };
 
+  const handleDeleteAccount = () => {
+    Alert.alert(
+      'Delete Account',
+      'This permanently deletes your Nest account, profile, listings, and messages. This action cannot be undone.',
+      [
+        { text: 'Cancel', style: 'cancel' },
+        {
+          text: 'Delete Forever',
+          style: 'destructive',
+          onPress: async () => {
+            setIsDeletingAccount(true);
+            try {
+              const { data, error } = await supabase.functions.invoke('delete-account');
+              if (error) throw error;
+              if (data?.error) throw new Error(data.error);
+              await storage.clearAllData();
+              await signOut();
+              showToast('Your account has been permanently deleted.', 'success');
+              router.replace('/(onboarding)/role-select');
+            } catch (err: any) {
+              Alert.alert('Deletion Failed', err?.message || 'Could not delete your account. Please try again.');
+            } finally {
+              setIsDeletingAccount(false);
+            }
+          },
+        },
+      ]
+    );
+  };
+
   return (
     <SafeAreaView style={[styles.container, { backgroundColor: colors.background }]}>
       <View style={styles.header}>
@@ -290,7 +317,7 @@ export default function ProfileScreen() {
             color={colors.accent}
           />
           <Text variant="small" bold style={{ color: colors.accent, marginLeft: 4 }}>
-            {isLandlord ? 'Landlord' : 'Tenant'}
+            {isLandlord ? 'Owner' : 'Home Seeker'}
           </Text>
         </View>
       </View>
@@ -303,13 +330,12 @@ export default function ProfileScreen() {
           </View>
           <View style={{ flexDirection: 'row', alignItems: 'center', marginTop: SPACING.md }}>
             <Text variant="h2" bold color={colors.text}>{displayName}</Text>
-            {verificationStatus === 'verified' && <VerifiedCheckmark size={18} />}
           </View>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: SPACING.sm, flexWrap: 'wrap', justifyContent: 'center' }}>
             <View style={[styles.badge, { backgroundColor: colors.accentLight, marginTop: 0 }]}>
               <Ionicons name={isLandlord ? 'home' : 'search'} size={12} color={colors.accent} />
               <Text variant="small" bold style={{ color: colors.accent, marginLeft: 4 }}>
-                {isLandlord ? 'Property Landlord' : 'House Hunter'}
+                {isLandlord ? 'Property Owner' : 'Home Seeker'}
               </Text>
             </View>
             <View style={[styles.badge, { backgroundColor: colors.surfaceAlt, marginTop: 0 }]}>
@@ -324,34 +350,6 @@ export default function ProfileScreen() {
           </Text>
         </View>
 
-        {/* Verification (LinkedIn-style optional badge) */}
-        <View style={styles.section}>
-          <Text variant="h3" bold style={[styles.sectionTitle, { color: colors.mutedText }]}>Verification</Text>
-          <TouchableOpacity
-            style={[styles.infoCard, { backgroundColor: colors.surface, borderColor: colors.hairline, padding: SPACING.md }]}
-            onPress={() => router.push('/(landlord)/verify-id')}
-            activeOpacity={0.8}
-          >
-            <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10 }}>
-              <View style={{ flex: 1 }}>
-                <Text variant="body" bold color={colors.text}>
-                  {verificationStatus === 'verified'
-                    ? 'Identity Verified'
-                    : verificationStatus === 'pending'
-                    ? 'Verification Under Review'
-                    : 'Verify Identity (Optional · Free)'}
-                </Text>
-                <Text variant="small" color={colors.mutedText} style={{ marginTop: 2, lineHeight: 18 }}>
-                  {verificationStatus === 'verified'
-                    ? 'Your profile and property listings display the blue ✓ verified badge.'
-                    : 'You can list properties without verifying, or verify your ID for free to earn the ✓ badge.'}
-                </Text>
-              </View>
-              <VerificationBadge status={verificationStatus} size="sm" />
-            </View>
-          </TouchableOpacity>
-        </View>
-
         {/* Account Info */}
         <View style={styles.section}>
           <Text variant="h3" bold style={[styles.sectionTitle, { color: colors.mutedText }]}>Account</Text>
@@ -359,7 +357,7 @@ export default function ProfileScreen() {
             <InfoRow icon="mail-outline" label="Email" value={user?.email ?? '—'} colors={colors} />
             <InfoRow icon="calendar-outline" label="Joined" value={memberSince} colors={colors} />
             <InfoRow icon="people-outline" label="Followers" value={`${followersCount}`} colors={colors} />
-            <InfoRow icon={isLandlord ? 'home-outline' : 'search-outline'} label="Role" value={isLandlord ? 'Landlord' : 'Tenant'} accent={colors.accent} colors={colors} />
+            <InfoRow icon={isLandlord ? 'home-outline' : 'search-outline'} label="Role" value={isLandlord ? 'Property Owner' : 'Home Seeker'} accent={colors.accent} colors={colors} />
           </View>
         </View>
 
@@ -473,6 +471,21 @@ export default function ProfileScreen() {
           </View>
         </View>
 
+        {/* Legal & Privacy */}
+        <View style={styles.section}>
+          <Text variant="h3" bold style={[styles.sectionTitle, { color: colors.mutedText }]}>Legal</Text>
+          <View style={[styles.infoCard, { backgroundColor: colors.surface, borderColor: colors.hairline }]}>
+            <TouchableOpacity
+              style={[infoStyles.row, { borderBottomWidth: 0 }]}
+              onPress={() => router.push('/(auth)/terms')}
+            >
+              <Ionicons name="document-text-outline" size={18} color={colors.accent} style={{ width: 24 }} />
+              <Text variant="body" style={{ flex: 1, color: colors.text }}>Privacy Policy & Terms</Text>
+              <Ionicons name="chevron-forward" size={16} color={colors.mutedText} />
+            </TouchableOpacity>
+          </View>
+        </View>
+
         {/* Danger Zone */}
         <View style={styles.section}>
           <Text variant="h3" bold style={[styles.sectionTitle, { color: colors.mutedText }]}>Danger Zone</Text>
@@ -481,9 +494,19 @@ export default function ProfileScreen() {
               <Ionicons name="refresh-outline" size={20} color={colors.error} />
               <Text variant="body" style={{ color: colors.error, marginLeft: SPACING.sm }}>Reset All App Data</Text>
             </TouchableOpacity>
-            <TouchableOpacity style={[styles.dangerRow, { borderBottomWidth: 0 }]} onPress={handleLogout}>
+            <TouchableOpacity style={[styles.dangerRow, { borderBottomColor: colors.errorBorder }]} onPress={handleLogout}>
               <Ionicons name="log-out-outline" size={20} color={colors.error} />
               <Text variant="body" bold style={{ color: colors.error, marginLeft: SPACING.sm }}>Logout</Text>
+            </TouchableOpacity>
+            <TouchableOpacity
+              style={[styles.dangerRow, { borderBottomWidth: 0 }]}
+              onPress={handleDeleteAccount}
+              disabled={isDeletingAccount}
+            >
+              <Ionicons name="trash-outline" size={20} color={colors.error} />
+              <Text variant="body" bold style={{ color: colors.error, marginLeft: SPACING.sm }}>
+                {isDeletingAccount ? 'Deleting Account...' : 'Delete Account Permanently'}
+              </Text>
             </TouchableOpacity>
           </View>
         </View>

@@ -119,7 +119,7 @@ export default function MessagesScreen() {
           </View>
           <Text style={[styles.emptyTitle, { color: colors.text }]}>No conversations yet</Text>
           <Text style={[styles.emptySub, { color: colors.mutedText }]}>
-            When you message a landlord or a renter contacts you, it'll appear here.
+            When you message an owner or a renter contacts you, it'll appear here.
           </Text>
         </View>
       ) : (

@@ -29,7 +29,6 @@ import { supabase } from '../../lib/supabase';
 import { useAuth } from '../../context/AuthContext';
 import { formatFriendlyLocation } from './ListingCard';
 import { useVideoPlayer, VideoView } from 'expo-video';
-import { VerifiedCheckmark } from '../ui/VerificationBadge';
 import { useLandlordFollow } from '../../hooks/useLandlordFollow';
 
 export const isVideoUri = (uri: string) => {
@@ -236,10 +235,11 @@ export const ListingDetailModal: React.FC<Props> = ({
   const handleShare = async () => {
     if (!listing) return;
     try {
-      const shareUrl = `https://nesthouse.app/listing/${listing.id}`;
+      const priceLabel = listing.listing_purpose === 'sale'
+        ? `KSh ${listing.price.toLocaleString()}`
+        : `KSh ${listing.price.toLocaleString()}/mo`;
       await Share.share({
-        message: `Check out this property on Nest: ${listing.title} - KSh ${listing.price.toLocaleString()}/mo\nLocation: ${formatFriendlyLocation(listing.location)}\n\n${shareUrl}`,
-        url: shareUrl,
+        message: `Check out this property on Nest: ${listing.title} - ${priceLabel}\nLocation: ${formatFriendlyLocation(listing.location)}`,
       });
     } catch (error) {
       console.error('Error sharing', error);
@@ -329,8 +329,9 @@ export const ListingDetailModal: React.FC<Props> = ({
                   <Text style={{ color: '#B45309', fontSize: 12, fontWeight: '700' }}>Upcoming</Text>
                 </View>
               )}
-              {listing.isVerified && <Badge label="Verified" variant="success" />}
-              <Badge label={listing.status} variant="warning" />
+              {(listing.listing_purpose !== 'offplan' || (listing.available === true && listing.status === 'Available')) && (
+                <Badge label={listing.status} variant="warning" />
+              )}
             </View>
 
             <View style={styles.titleRow}>
@@ -456,7 +457,6 @@ export const ListingDetailModal: React.FC<Props> = ({
               <View style={{ flex: 1 }}>
                 <View style={{ flexDirection: 'row', alignItems: 'center' }}>
                   <Text variant="h3" color={colors.text}>{listing.landlord.name}</Text>
-                  {listing.isVerified && <VerifiedCheckmark size={17} />}
                 </View>
                 <View style={styles.ratingRow}>
                   <Ionicons name="star" size={14} color="#FFD700" />
@@ -500,12 +500,12 @@ export const ListingDetailModal: React.FC<Props> = ({
               onPress={() => onOpenChat?.(listing.id)}
             >
               <Ionicons name="chatbubble-ellipses" size={20} color={COLORS.white} style={{ marginRight: 8 }} />
-              <Text variant="body" bold color={COLORS.white}>Message Landlord In-App</Text>
+              <Text variant="body" bold color={COLORS.white}>Message Owner In-App</Text>
             </TouchableOpacity>
 
-            {/* Landlord Reviews & Ratings Section */}
+            {/* Owner Reviews & Ratings Section */}
             <View style={{ marginTop: SPACING.lg, paddingBottom: SPACING.md }}>
-              <Text variant="h2" color={colors.text} style={{ marginBottom: SPACING.md }}>Landlord Reviews 💬</Text>
+              <Text variant="h2" color={colors.text} style={{ marginBottom: SPACING.md }}>Owner Reviews 💬</Text>
               
               {/* Add review form */}
               {user?.user_metadata?.role !== 'landlord' && (

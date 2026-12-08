@@ -31,7 +31,7 @@ export default function TenantMapTab() {
 
       const { data, error } = await supabase
         .from('listings')
-        .select('*, profiles!landlord_id(verification_status)')
+        .select('*')
         .order('created_at', { ascending: false });
 
       if (error) throw error;
@@ -50,7 +50,7 @@ export default function TenantMapTab() {
         description: d.description ?? '',
         images: d.images ?? [],
         emoji: d.emoji ?? '🏠',
-        isVerified: d.profiles?.verification_status === 'verified',
+        isVerified: false,
         isSaved: localSaved.includes(d.id),
         amenities: d.amenities ?? [],
         landlord: {
@@ -60,8 +60,14 @@ export default function TenantMapTab() {
           rating: 4.5,
         },
         postedAt: d.created_at,
-        status: d.available !== false ? 'Available' : 'Taken',
-        available: d.available ?? true,
+        status:
+          d.listing_purpose === 'offplan'
+            ? (d.available === true && d.status === 'Available' ? 'Available' : 'Upcoming')
+            : (d.available !== false && d.status !== 'Taken' ? 'Available' : 'Taken'),
+        available:
+          d.listing_purpose === 'offplan'
+            ? (d.available === true && d.status === 'Available')
+            : (d.available ?? true),
         landlordId: d.landlord_id,
         phone: d.phone ?? '',
         latitude: d.latitude != null ? Number(d.latitude) : undefined,
@@ -129,7 +135,7 @@ export default function TenantMapTab() {
             if (!user) {
               Alert.alert(
                 'Sign In to Message',
-                'Sign in or create a free account to message the landlord directly in the app.',
+                'Sign in or create a free account to message the owner directly in the app.',
                 [
                   { text: 'Cancel', style: 'cancel' },
                   { text: 'Sign In', onPress: () => { setSelectedListing(null); router.push('/(auth)/sign-in'); } },

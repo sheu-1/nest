@@ -68,116 +68,74 @@ export default function RoleSelectScreen() {
         contentContainerStyle={styles.scrollContent}
         showsVerticalScrollIndicator={false}
       >
-        {/* Title & Introduction */}
+        {/* Minimal Header */}
         <View style={styles.headerBlock}>
-          <Text style={styles.title}>How will you use househunt?</Text>
+          <Text style={styles.title}>How will you use Nest?</Text>
           <Text style={styles.subtitle}>
-            Choose your primary goal to personalize your experience. You can switch anytime in settings.
+            You can switch anytime in settings.
           </Text>
         </View>
 
-        {/* ── CARD 1: TENANT / RENTER ─────────────────────────────── */}
+        {/* ── CARD 1: HOME SEEKER ─────────────────────────────── */}
         <TouchableOpacity
           style={styles.roleCard}
-          activeOpacity={0.9}
+          activeOpacity={0.88}
           onPress={() => handleSelectRole('tenant')}
           disabled={loadingRole !== null}
         >
-          <View style={styles.cardHeader}>
+          <View style={styles.cardTopRow}>
             <View style={styles.iconCircle}>
               <Text style={styles.cardEmoji}>🔍</Text>
             </View>
-            <View style={styles.pillBadge}>
-              <Text style={styles.pillBadgeText}>Looking to rent</Text>
+            <View style={{ flex: 1 }}>
+              <Text style={styles.cardTitle}>I'm Looking for a Home</Text>
+              <Text style={styles.cardDescription}>
+                Browse homes and message owners directly.
+              </Text>
             </View>
           </View>
 
-          <Text style={styles.cardTitle}>I'm Looking for a Home</Text>
-          <Text style={styles.cardDescription}>
-            Browse verified apartments and homes, save favorites, and message landlords directly in the app.
-          </Text>
-
-          <View style={styles.featureList}>
-            <View style={styles.featureItem}>
-              <Ionicons name="checkmark-circle" size={16} color="#0B6B4F" />
-              <Text style={styles.featureText}>Zero agent or finder fees</Text>
-            </View>
-            <View style={styles.featureItem}>
-              <Ionicons name="checkmark-circle" size={16} color="#0B6B4F" />
-              <Text style={styles.featureText}>In-app chat with landlords</Text>
-            </View>
-            <View style={styles.featureItem}>
-              <Ionicons name="checkmark-circle" size={16} color="#0B6B4F" />
-              <Text style={styles.featureText}>Verified property listings</Text>
-            </View>
-          </View>
-
-          <TouchableOpacity
-            style={styles.actionBtn}
-            onPress={() => handleSelectRole('tenant')}
-            disabled={loadingRole !== null}
-          >
+          <View style={styles.actionBtn}>
             {loadingRole === 'tenant' ? (
               <ActivityIndicator color="#FBF7EF" size="small" />
             ) : (
               <>
-                <Text style={styles.actionBtnText}>Continue as Renter</Text>
+                <Text style={styles.actionBtnText}>Browse Homes</Text>
                 <Ionicons name="arrow-forward" size={16} color="#FBF7EF" />
               </>
             )}
-          </TouchableOpacity>
+          </View>
         </TouchableOpacity>
 
-        {/* ── CARD 2: LANDLORD / PROPERTY OWNER ─────────────────────── */}
+        {/* ── CARD 2: PROPERTY OWNER ─────────────────────── */}
         <TouchableOpacity
           style={styles.roleCard}
-          activeOpacity={0.9}
+          activeOpacity={0.88}
           onPress={() => handleSelectRole('landlord')}
           disabled={loadingRole !== null}
         >
-          <View style={styles.cardHeader}>
-            <View style={styles.iconCircle}>
+          <View style={styles.cardTopRow}>
+            <View style={[styles.iconCircle, { backgroundColor: '#FEF3C7' }]}>
               <Text style={styles.cardEmoji}>🏠</Text>
             </View>
-            <View style={[styles.pillBadge, { backgroundColor: '#FEF3C7', borderColor: '#F59E0B' }]}>
-              <Text style={[styles.pillBadgeText, { color: '#B45309' }]}>Property Owner</Text>
+            <View style={{ flex: 1 }}>
+              <Text style={styles.cardTitle}>I'm a Property Owner</Text>
+              <Text style={styles.cardDescription}>
+                List rentals, sales, or upcoming units.
+              </Text>
             </View>
           </View>
 
-          <Text style={styles.cardTitle}>I'm Listing a Property</Text>
-          <Text style={styles.cardDescription}>
-            List rentals, homes for sale, or upcoming units, reach qualified tenants across Kenya, and manage your property leads in one place.
-          </Text>
-
-          <View style={styles.featureList}>
-            <View style={styles.featureItem}>
-              <Ionicons name="checkmark-circle" size={16} color="#0B6B4F" />
-              <Text style={styles.featureText}>List in under 3 minutes</Text>
-            </View>
-            <View style={styles.featureItem}>
-              <Ionicons name="checkmark-circle" size={16} color="#0B6B4F" />
-              <Text style={styles.featureText}>Direct tenant inquiries</Text>
-            </View>
-            <View style={styles.featureItem}>
-              <Ionicons name="checkmark-circle" size={16} color="#0B6B4F" />
-              <Text style={styles.featureText}>Upcoming & off-plan support</Text>
-            </View>
-          </View>
-
-          <TouchableOpacity
-            style={styles.actionBtn}
-            onPress={() => handleSelectRole('landlord')}
-            disabled={loadingRole !== null}
-          >
+          <View style={styles.actionBtn}>
             {loadingRole === 'landlord' ? (
               <ActivityIndicator color="#FBF7EF" size="small" />
             ) : (
               <>
-                <Text style={styles.actionBtnText}>Continue as Landlord</Text>
+                <Text style={styles.actionBtnText}>Continue as Owner</Text>
                 <Ionicons name="arrow-forward" size={16} color="#FBF7EF" />
               </>
             )}
-          </TouchableOpacity>
+          </View>
         </TouchableOpacity>
 
         {/* Footer info & sign-in swap */}
@@ -200,21 +158,19 @@ export default function RoleSelectScreen() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#FBF7EF', // Theme Cream
+    backgroundColor: '#FBF7EF',
   },
   topBar: {
-    height: 48,
+    height: 52,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    paddingHorizontal: 20,
-    borderBottomWidth: 1,
-    borderBottomColor: '#E6DFD0',
+    paddingHorizontal: 24,
   },
   backBtn: {
-    width: 36,
-    height: 36,
-    borderRadius: 18,
+    width: 38,
+    height: 38,
+    borderRadius: 19,
     backgroundColor: '#FFFFFF',
     borderWidth: 1,
     borderColor: '#E6DFD0',
@@ -222,102 +178,72 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   scrollContent: {
-    paddingHorizontal: 20,
-    paddingTop: 24,
-    paddingBottom: 40,
+    flexGrow: 1,
+    justifyContent: 'center',
+    paddingHorizontal: 24,
+    paddingTop: 28,
+    paddingBottom: 48,
   },
   headerBlock: {
-    marginBottom: 24,
+    marginBottom: 36,
   },
   title: {
-    fontSize: 26,
+    fontSize: 28,
     fontWeight: '600',
     fontFamily: 'Poppins',
     color: '#16231E',
-    letterSpacing: -0.4,
-    marginBottom: 6,
+    letterSpacing: -0.5,
+    marginBottom: 8,
   },
   subtitle: {
-    fontSize: 14,
-    lineHeight: 20,
+    fontSize: 15,
+    lineHeight: 22,
     color: '#5B6B64',
   },
   roleCard: {
     backgroundColor: '#FFFFFF',
-    borderRadius: 16,
-    padding: 20,
-    borderWidth: 1.5,
+    borderRadius: 20,
+    padding: 24,
+    borderWidth: 1,
     borderColor: '#E6DFD0',
-    marginBottom: 18,
+    marginBottom: 22,
     shadowColor: '#16231E',
     shadowOffset: { width: 0, height: 2 },
     shadowOpacity: 0.04,
-    shadowRadius: 8,
+    shadowRadius: 10,
     elevation: 2,
   },
-  cardHeader: {
+  cardTopRow: {
     flexDirection: 'row',
-    justifyContent: 'space-between',
     alignItems: 'center',
-    marginBottom: 14,
+    gap: 16,
+    marginBottom: 22,
   },
   iconCircle: {
-    width: 48,
-    height: 48,
-    borderRadius: 24,
+    width: 54,
+    height: 54,
+    borderRadius: 27,
     backgroundColor: '#DCE9E2',
     alignItems: 'center',
     justifyContent: 'center',
   },
   cardEmoji: {
-    fontSize: 22,
-  },
-  pillBadge: {
-    backgroundColor: '#DCE9E2',
-    paddingHorizontal: 10,
-    paddingVertical: 4,
-    borderRadius: RADIUS.full,
-    borderWidth: 1,
-    borderColor: '#B2D4C6',
-  },
-  pillBadgeText: {
-    fontSize: 11,
-    fontWeight: '600',
-    color: '#0B6B4F',
-    textTransform: 'uppercase',
-    letterSpacing: 0.5,
+    fontSize: 24,
   },
   cardTitle: {
     fontSize: 18,
     fontWeight: '600',
     fontFamily: 'Poppins',
     color: '#16231E',
-    marginBottom: 6,
+    marginBottom: 4,
   },
   cardDescription: {
-    fontSize: 13,
-    lineHeight: 19,
+    fontSize: 14,
+    lineHeight: 20,
     color: '#5B6B64',
-    marginBottom: 14,
-  },
-  featureList: {
-    gap: 6,
-    marginBottom: 18,
-    paddingTop: 10,
-    borderTopWidth: 1,
-    borderTopColor: '#F1EEE6',
-  },
-  featureItem: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-  },
-  featureText: {
-    fontSize: 12.5,
-    color: '#16231E',
   },
   actionBtn: {
-    height: 46,
+    height: 48,
     borderRadius: 12,
     backgroundColor: '#0B6B4F',
     flexDirection: 'row',
@@ -331,11 +257,11 @@ const styles = StyleSheet.create({
     fontWeight: '600',
   },
   footerNote: {
-    marginTop: 8,
+    marginTop: 18,
     alignItems: 'center',
   },
   footerNoteText: {
-    fontSize: 13,
+    fontSize: 14,
     color: '#5B6B64',
   },
   signInLink: {

@@ -42,7 +42,7 @@ export default function TenantSavedScreen() {
 
       const { data, error } = await supabase
         .from('listings')
-        .select('*, profiles!landlord_id(verification_status)')
+        .select('*')
         .in('id', savedIds);
 
       if (error) throw error;
@@ -60,7 +60,7 @@ export default function TenantSavedScreen() {
         description: d.description ?? '',
         images: d.images ?? [],
         emoji: d.emoji ?? '🏠',
-        isVerified: d.profiles?.verification_status === 'verified',
+        isVerified: false,
         isSaved: true,
         amenities: d.amenities ?? [],
         landlord: {
@@ -70,8 +70,14 @@ export default function TenantSavedScreen() {
           rating: 4.5,
         },
         postedAt: d.created_at,
-        status: d.available !== false ? 'Available' : 'Taken',
-        available: d.available ?? true,
+        status:
+          d.listing_purpose === 'offplan'
+            ? (d.available === true && d.status === 'Available' ? 'Available' : 'Upcoming')
+            : (d.available !== false && d.status !== 'Taken' ? 'Available' : 'Taken'),
+        available:
+          d.listing_purpose === 'offplan'
+            ? (d.available === true && d.status === 'Available')
+            : (d.available ?? true),
         landlordId: d.landlord_id,
         phone: d.phone ?? '',
         latitude: d.latitude != null ? Number(d.latitude) : undefined,
@@ -152,7 +158,7 @@ export default function TenantSavedScreen() {
             if (!user) {
               require('react-native').Alert.alert(
                 'Sign In to Message',
-                'Sign in or create a free account to message the landlord directly in the app.',
+                'Sign in or create a free account to message the owner directly in the app.',
                 [
                   { text: 'Cancel', style: 'cancel' },
                   { text: 'Sign In', onPress: () => { setSelected(null); router.push('/(auth)/sign-in'); } },

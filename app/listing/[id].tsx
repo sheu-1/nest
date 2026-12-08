@@ -33,7 +33,6 @@ import { getOrCreateConversation } from '../../src/hooks/useMessages';
 import { formatFriendlyLocation } from '../../src/components/listing/ListingCard';
 import { useVideoPlayer, VideoView } from 'expo-video';
 import { storage } from '../../src/utils/storage';
-import { VerifiedCheckmark } from '../../src/components/ui/VerificationBadge';
 import { useLandlordFollow } from '../../src/hooks/useLandlordFollow';
 
 const isVideoUri = (uri: string) => {
@@ -79,7 +78,6 @@ export default function ListingDetailScreen() {
   const [userRating, setUserRating] = useState(5);
   const [reviewComment, setReviewComment] = useState('');
   const [activeIndex, setActiveIndex] = useState(0);
-  const [landlordVerified, setLandlordVerified] = useState(false);
   const landlordTargetId = listing?.landlord?.id || listing?.landlordId;
   const { followerCount, isFollowing, isToggling: isFollowToggling, toggleFollow } = useLandlordFollow(landlordTargetId);
 
@@ -172,8 +170,14 @@ export default function ListingDetailScreen() {
             rating: 4.5,
           },
           postedAt: data.created_at,
-          status: data.available !== false ? 'Available' : 'Taken',
-          available: data.available ?? true,
+          status:
+            data.listing_purpose === 'offplan'
+              ? (data.available === true && data.status === 'Available' ? 'Available' : 'Upcoming')
+              : (data.available !== false && data.status !== 'Taken' ? 'Available' : 'Taken'),
+          available:
+            data.listing_purpose === 'offplan'
+              ? (data.available === true && data.status === 'Available')
+              : (data.available ?? true),
           landlordId: data.landlord_id,
           phone: data.phone ?? '',
           latitude: data.latitude != null ? Number(data.latitude) : undefined,
@@ -184,17 +188,6 @@ export default function ListingDetailScreen() {
           unitsAvailable: data.units_available ?? undefined,
         };
         setListing(mapped);
-        // Fetch landlord verification status
-        if (data.landlord_id) {
-          supabase
-            .from('profiles')
-            .select('verification_status')
-            .eq('id', data.landlord_id)
-            .single()
-            .then(({ data: p }) => {
-              setLandlordVerified(p?.verification_status === 'verified');
-            });
-        }
       }
     } catch (err: any) {
       Alert.alert('Error', 'Failed to load property details');
@@ -258,10 +251,11 @@ export default function ListingDetailScreen() {
   const handleShare = async () => {
     if (!listing) return;
     try {
-      const shareUrl = `https://nesthouse.app/listing/${listing.id}`;
+      const priceLabel = listing.listing_purpose === 'sale'
+        ? `KSh ${listing.price.toLocaleString()}`
+        : `KSh ${listing.price.toLocaleString()}/mo`;
       await Share.share({
-        message: `Check out this property on Nest: ${listing.title} - KSh ${listing.price.toLocaleString()}${listing.listing_purpose === 'sale' ? '' : '/mo'}\nLocation: ${formatFriendlyLocation(listing.location)}\n\n${shareUrl}`,
-        url: shareUrl,
+        message: `Check out this property on Nest: ${listing.title} - ${priceLabel}\nLocation: ${formatFriendlyLocation(listing.location)}`,
       });
     } catch (error) {
       console.error('Error sharing', error);
@@ -283,7 +277,7 @@ export default function ListingDetailScreen() {
     }
     const landlordId = listing.landlord?.id || listing.landlordId;
     if (!landlordId) {
-      Alert.alert('Error', 'Could not find landlord details.');
+      Alert.alert('Error', 'Could not find owner details.');
       return;
     }
     if (landlordId === user.id) {
@@ -410,8 +404,9 @@ export default function ListingDetailScreen() {
                 <Text style={{ color: '#B45309', fontSize: 12, fontWeight: '700' }}>Upcoming</Text>
               </View>
             )}
-            {(landlordVerified || listing.isVerified) && <Badge label="Verified" variant="success" />}
-            <Badge label={listing.status} variant="warning" />
+            {(listing.listing_purpose !== 'offplan' || (listing.available === true && listing.status === 'Available')) && (
+              <Badge label={listing.status} variant="warning" />
+            )}
           </View>
 
           <View style={styles.titleRow}>
@@ -535,7 +530,6 @@ export default function ListingDetailScreen() {
             <View style={{ flex: 1 }}>
               <View style={{ flexDirection: 'row', alignItems: 'center' }}>
                 <Text variant="h3">{listing.landlord.name}</Text>
-                {(landlordVerified || listing.isVerified) && <VerifiedCheckmark size={18} />}
               </View>
               <Text variant="small" color={COLORS.secondaryText}>
                 Property Owner · {followerCount} {followerCount === 1 ? 'follower' : 'followers'}
@@ -568,7 +562,7 @@ export default function ListingDetailScreen() {
             onPress={handleMessageLandlord}
           >
             <Ionicons name="chatbubble-ellipses" size={18} color={COLORS.white} style={{ marginRight: 8 }} />
-            <Text variant="body" bold color={COLORS.white}>Message Landlord In-App</Text>
+            <Text variant="body" bold color={COLORS.white}>Message Owner In-App</Text>
           </TouchableOpacity>
         </View>
       </ScrollView>

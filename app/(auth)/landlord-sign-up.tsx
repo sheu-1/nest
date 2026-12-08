@@ -291,25 +291,7 @@ export default function LandlordSignUpScreen() {
                 />
               </View>
 
-              {/* ID Number — optional at signup */}
-              <Text style={styles.label}>National ID / Passport Number (Optional)</Text>
-              <View style={styles.idHint}>
-                <Ionicons name="lock-closed" size={12} color="#0a0501" />
-                <Text style={styles.idHintText}>Optional now — only used if you request the ✓ verified badge</Text>
-              </View>
-              <View style={[styles.inputWrapper, isIdFocused && styles.inputWrapperFocused, styles.inputWrapperHighlight]}>
-                <Ionicons name="card-outline" size={18} color={isIdFocused ? '#0a0501' : '#0a0501'} />
-                <TextInput
-                  style={styles.textInput}
-                  placeholder="e.g. 12345678 or A12345678"
-                  placeholderTextColor="#CCCCCC"
-                  value={idNumber}
-                  onChangeText={setIdNumber}
-                  onFocus={() => setIsIdFocused(true)}
-                  onBlur={() => setIsIdFocused(false)}
-                  autoCapitalize="characters"
-                />
-              </View>
+              {/* Password */}
 
               <Text style={styles.label}>Password</Text>
               <View style={[styles.inputWrapper, isPasswordFocused && styles.inputWrapperFocused]}>
@@ -406,7 +388,7 @@ export default function LandlordSignUpScreen() {
                 { icon: 'home', text: 'Post unlimited listings' },
                 { icon: 'chatbubbles', text: 'Chat directly with tenants' },
                 { icon: 'stats-chart', text: 'Track listing performance' },
-                { icon: 'shield-checkmark', text: 'Optional ✓ verified landlord badge' },
+                { icon: 'people', text: 'Grow property followers' },
               ].map((item, i) => (
                 <View key={i} style={styles.featureItem}>
                   <Ionicons name={item.icon as any} size={18} color="rgba(255,255,255,0.8)" />
@@ -482,25 +464,6 @@ export default function LandlordSignUpScreen() {
                       onFocus={() => setIsPhoneFocused(true)}
                       onBlur={() => setIsPhoneFocused(false)}
                       keyboardType="phone-pad"
-                    />
-                  </View>
-
-                  <Text style={styles.label}>National ID / Passport Number (Optional)</Text>
-                  <View style={styles.idHint}>
-                    <Ionicons name="lock-closed" size={12} color="#0a0501" />
-                    <Text style={styles.idHintText}>Optional now — only used if you request the ✓ verified badge</Text>
-                  </View>
-                  <View style={[styles.inputWrapper, isIdFocused && styles.inputWrapperFocused, styles.inputWrapperHighlight]}>
-                    <Ionicons name="card-outline" size={18} color="#0a0501" />
-                    <TextInput
-                      style={styles.textInput}
-                      placeholder="e.g. 12345678 or A12345678"
-                      placeholderTextColor="#CCCCCC"
-                      value={idNumber}
-                      onChangeText={setIdNumber}
-                      onFocus={() => setIsIdFocused(true)}
-                      onBlur={() => setIsIdFocused(false)}
-                      autoCapitalize="characters"
                     />
                   </View>
 

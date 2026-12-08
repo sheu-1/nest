@@ -37,14 +37,14 @@ export default function TermsScreen() {
           We reserve the right to modify or replace these Terms at any time.
         </Text>
 
-        <Text variant="h3" bold style={styles.sectionTitle}>3. User Accounts</Text>
+        <Text variant="h3" bold style={styles.sectionTitle}>3. User Accounts & Deletion</Text>
         <Text variant="body" style={styles.paragraph}>
-          When you create an account with us, you must provide us information that is accurate, complete, and current at all times. Failure to do so constitutes a breach of the Terms, which may result in immediate termination of your account on our Service.
+          When you create an account with us, you must provide accurate information. You may permanently delete your account and associated listings, messages, and profile data at any time from Profile → Danger Zone → Delete Account inside the app, or by emailing us.
         </Text>
         
         <Text variant="h3" bold style={styles.sectionTitle}>4. Contact Us</Text>
         <Text variant="body" style={styles.paragraph}>
-          If you have any questions about these Terms, please contact us at support@nest.com.
+          If you have any questions about these Terms or wish to request data deletion, please contact us at pesadollar123@gmail.com.
         </Text>
       </ScrollView>
     </SafeAreaView>

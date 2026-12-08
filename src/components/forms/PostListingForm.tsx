@@ -832,7 +832,7 @@ export const PostListingForm: React.FC<Props> = ({ onClose, onSubmit, initialDat
         </View>
       </View>
 
-      <InputLabel label="Contact Phone Number (Account Verification)" />
+      <InputLabel label="Contact Phone Number" />
       <TextInput
         style={styles.input}
         placeholder="e.g. +254712345678"

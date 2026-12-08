@@ -38,7 +38,7 @@ export interface Listing {
   amenities: string[];
   landlord: Landlord;
   postedAt: string;
-  status: 'Available' | 'Taken';
+  status: 'Available' | 'Taken' | 'Upcoming';
   available: boolean;
   listing_purpose?: 'rent' | 'sale' | 'offplan';
   landlordId?: string; // user.id of the landlord who posted it

@@ -9,8 +9,6 @@ import { PostListingForm } from '../../src/components/forms/PostListingForm';
 import { useAuth } from '../../src/context/AuthContext';
 import { supabase } from '../../src/lib/supabase';
 import { useToast } from '../../src/context/ToastContext';
-import { Ionicons } from '@expo/vector-icons';
-import { useVerificationStatus } from '../../src/hooks/useVerificationStatus';
 import { readAsStringAsync, EncodingType } from 'expo-file-system/legacy';
 import { decode as decodeBase64 } from 'base64-arraybuffer';
 
@@ -20,7 +18,6 @@ export default function LandlordPostScreen() {
   const router = useRouter();
   const { editId } = useLocalSearchParams();
   const { colors } = useTheme();
-  const { status: verificationStatus, isLoading: verifLoading } = useVerificationStatus();
   
   const [formKey, setFormKey] = useState(0);
   const [isUploading, setIsUploading] = useState(false);
@@ -135,8 +132,10 @@ export default function LandlordPostScreen() {
         images: uploadedUrls,
         emoji: initialData?.emoji || '🏠',
         amenities: data.amenities ?? [],
-        available: initialData?.available ?? true,
-        status: initialData?.status ?? 'Available',
+        available: initialData ? (initialData.available ?? true) : data.listing_purpose !== 'offplan',
+        status: initialData
+          ? (initialData.status ?? 'Available')
+          : (data.listing_purpose === 'offplan' ? 'Upcoming' : 'Available'),
         phone: data.phone.trim(),
         latitude: data.coords?.latitude,
         longitude: data.coords?.longitude,
@@ -208,41 +207,6 @@ export default function LandlordPostScreen() {
         ) : null}
       </View>
 
-      {/* Optional LinkedIn-style verification prompt */}
-      {!verifLoading && verificationStatus !== 'verified' && (
-        <TouchableOpacity
-          style={[
-            styles.verifBanner,
-            { backgroundColor: colors.accentLight, borderColor: colors.accentBorder },
-            verificationStatus === 'pending' && { backgroundColor: colors.warningLight, borderColor: colors.warningBorder },
-            verificationStatus === 'rejected' && { backgroundColor: colors.errorLight, borderColor: colors.errorBorder },
-          ]}
-          onPress={() => router.push('/(landlord)/verify-id')}
-          activeOpacity={0.8}
-        >
-          <Ionicons
-            name={verificationStatus === 'pending' ? 'time-outline' : 'shield-checkmark-outline'}
-            size={18}
-            color={verificationStatus === 'pending' ? colors.warning : verificationStatus === 'rejected' ? colors.error : colors.accent}
-          />
-          <View style={{ flex: 1 }}>
-            <Text variant="small" bold color={verificationStatus === 'pending' ? colors.warning : verificationStatus === 'rejected' ? colors.error : colors.accent}>
-              {verificationStatus === 'pending' ? 'ID Verification Under Review' :
-               verificationStatus === 'rejected' ? 'ID Verification Rejected — Retry' :
-               'Get Verified Badge (Optional · Free)'}
-            </Text>
-            <Text variant="small" color={colors.mutedText}>
-              {verificationStatus === 'pending'
-                ? 'You can keep posting! Once approved, your profile & listings get the ✓ badge.'
-                : verificationStatus === 'rejected'
-                ? 'You can still post listings, or tap to resubmit your ID for the ✓ badge.'
-                : 'You can post without verifying. Verify anytime for free to earn the ✓ badge.'}
-            </Text>
-          </View>
-          <Ionicons name="chevron-forward" size={16} color={colors.accent} />
-        </TouchableOpacity>
-      )}
-
       <PostListingForm
         key={formKey}
         onClose={() => {}}
@@ -273,17 +237,6 @@ const styles = StyleSheet.create({
     paddingHorizontal: SPACING.lg,
     paddingTop: SPACING.md,
     paddingBottom: SPACING.sm,
-  },
-  verifBanner: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: SPACING.sm,
-    marginHorizontal: SPACING.lg,
-    marginBottom: SPACING.sm,
-    paddingVertical: SPACING.sm,
-    paddingHorizontal: SPACING.md,
-    borderRadius: RADIUS.md,
-    borderWidth: 1,
   },
   loadingOverlay: {
     flex: 1,

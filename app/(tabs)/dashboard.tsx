@@ -12,6 +12,7 @@ import {
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useFocusEffect, useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
+import { useVideoPlayer, VideoView } from 'expo-video';
 import { RADIUS, SPACING } from '../../src/constants/theme';
 import { useTheme } from '../../src/hooks/useTheme';
 import { Listing } from '../../src/types';
@@ -25,6 +26,54 @@ import { ListingRowSkeleton } from '../../src/components/ui/LoadingSkeleton';
 import { formatFriendlyLocation } from '../../src/components/listing/ListingCard';
 
 const { width } = Dimensions.get('window');
+
+const isVideoUri = (uri: string) => {
+  if (!uri) return false;
+  const cleanUri = uri.split('?')[0].toLowerCase();
+  return (
+    cleanUri.endsWith('.mp4') ||
+    cleanUri.endsWith('.mov') ||
+    cleanUri.endsWith('.m4v') ||
+    cleanUri.endsWith('.3gp') ||
+    cleanUri.endsWith('.avi') ||
+    cleanUri.endsWith('.webm') ||
+    uri.toLowerCase().includes('video')
+  );
+};
+
+const DashboardVideoCover = ({ uri }: { uri: string }) => {
+  const [isMuted, setIsMuted] = useState(true);
+  const player = useVideoPlayer(uri, p => {
+    p.loop = true;
+    p.muted = true;
+    p.play();
+  });
+
+  const handleToggleSound = () => {
+    const nextMuted = !isMuted;
+    setIsMuted(nextMuted);
+    player.muted = nextMuted;
+  };
+
+  return (
+    <View style={styles.cardImage}>
+      <VideoView
+        style={styles.cardImage}
+        player={player}
+        nativeControls={false}
+        contentFit="cover"
+      />
+      <TouchableOpacity
+        style={styles.soundToggleBtn}
+        onPress={handleToggleSound}
+        activeOpacity={0.8}
+        hitSlop={10}
+      >
+        <Ionicons name={isMuted ? 'volume-mute' : 'volume-high'} size={16} color="#FFFFFF" />
+      </TouchableOpacity>
+    </View>
+  );
+};
 
 // ─── Compact Airbnb-Style Stat Pill ───────────────────────────────────────────
 const MetricChip = ({
@@ -80,16 +129,24 @@ const AirbnbListingCard = ({
   onPreview: () => void;
 }) => {
   const { colors } = useTheme();
-  const isAvailable = item.available !== false && item.status !== 'Taken';
+  const isUpcoming = item.listing_purpose === 'offplan';
+  const isAvailable = isUpcoming
+    ? (item.available === true && item.status === 'Available')
+    : (item.available !== false && item.status !== 'Taken');
   const hasImages = item.images && item.images.length > 0;
   const coverImage = hasImages ? item.images[0] : null;
+  const coverIsVideo = coverImage ? isVideoUri(coverImage) : false;
 
   return (
     <View style={[styles.listingCard, { backgroundColor: colors.surface }]}>
-      {/* 1. Cover Photo with Glass Overlays */}
+      {/* 1. Cover Photo / Video with Glass Overlays */}
       <TouchableOpacity activeOpacity={0.92} onPress={onPreview} style={styles.imageWrapper}>
         {coverImage ? (
-          <Image source={{ uri: coverImage }} style={styles.cardImage} resizeMode="cover" />
+          coverIsVideo ? (
+            <DashboardVideoCover uri={coverImage} />
+          ) : (
+            <Image source={{ uri: coverImage }} style={styles.cardImage} resizeMode="cover" />
+          )
         ) : (
           <View style={[styles.placeholderImage, { backgroundColor: colors.hairline }]}>
             <Text style={{ fontSize: 44 }}>{item.emoji || '🏠'}</Text>
@@ -100,17 +157,17 @@ const AirbnbListingCard = ({
         <View
           style={[
             styles.floatingStatus,
-            isAvailable ? styles.statusAvailable : styles.statusTaken,
+            isAvailable ? styles.statusAvailable : isUpcoming ? styles.statusUpcoming : styles.statusTaken,
           ]}
         >
           <View
             style={[
               styles.statusDot,
-              { backgroundColor: isAvailable ? '#27FF4C' : '#EF5350' },
+              { backgroundColor: isAvailable ? '#27FF4C' : isUpcoming ? '#F59E0B' : '#EF5350' },
             ]}
           />
           <Text variant="small" bold style={{ color: '#FFFFFF', fontSize: 11 }}>
-            {isAvailable ? 'Available' : 'Occupied'}
+            {isAvailable ? 'Available' : isUpcoming ? 'Upcoming' : 'Occupied'}
           </Text>
         </View>
 
@@ -123,9 +180,9 @@ const AirbnbListingCard = ({
           </View>
         )}
 
-        {/* Photo Count (Bottom-Right) */}
+        {/* Photo Count (Bottom-Right or shifted left when video has mute toggle) */}
         {hasImages && item.images.length > 1 && (
-          <View style={styles.floatingPhotoCount}>
+          <View style={[styles.floatingPhotoCount, coverIsVideo && { right: 52 }]}>
             <Ionicons name="images" size={12} color="#FFFFFF" style={{ marginRight: 4 }} />
             <Text variant="small" bold style={{ color: '#FFFFFF', fontSize: 11 }}>
               {item.images.length}
@@ -210,7 +267,7 @@ const AirbnbListingCard = ({
               bold
               style={{ color: isAvailable ? colors.warning : colors.success }}
             >
-              {isAvailable ? 'Mark Taken' : 'Mark Available'}
+              {isAvailable ? (isUpcoming ? 'Mark Upcoming' : 'Mark Taken') : 'Mark Available'}
             </Text>
           </TouchableOpacity>
 
@@ -307,8 +364,14 @@ export default function LandlordDashboard() {
         amenities: d.amenities ?? [],
         landlord: { id: d.landlord_id, name: d.landlord_name ?? 'You', avatar: '', rating: 0 },
         postedAt: d.created_at,
-        status: d.available !== false ? 'Available' : 'Taken',
-        available: d.available ?? true,
+        status:
+          d.listing_purpose === 'offplan'
+            ? (d.available === true && d.status === 'Available' ? 'Available' : 'Upcoming')
+            : (d.available !== false && d.status !== 'Taken' ? 'Available' : 'Taken'),
+        available:
+          d.listing_purpose === 'offplan'
+            ? (d.available === true && d.status === 'Available')
+            : (d.available ?? true),
         listing_purpose: d.listing_purpose,
         landlordId: d.landlord_id,
         phone: d.phone ?? '',
@@ -350,14 +413,19 @@ export default function LandlordDashboard() {
   };
 
   const handleToggle = async (listing: Listing) => {
-    const newAvailable = !listing.available;
+    const isUpcoming = listing.listing_purpose === 'offplan';
+    const currentAvailable = isUpcoming
+      ? (listing.available === true && listing.status === 'Available')
+      : listing.available !== false;
+    const newAvailable = !currentAvailable;
+    const nextStatus = newAvailable ? 'Available' : (isUpcoming ? 'Upcoming' : 'Taken');
     try {
       const { error } = await supabase
         .from('listings')
-        .update({ available: newAvailable, status: newAvailable ? 'Available' : 'Taken' })
+        .update({ available: newAvailable, status: nextStatus })
         .eq('id', listing.id);
       if (error) throw error;
-      showToast(`Marked as ${newAvailable ? 'Available' : 'Occupied'}`, 'success');
+      showToast(`Marked as ${newAvailable ? 'Available' : (isUpcoming ? 'Upcoming' : 'Occupied')}`, 'success');
       loadListings(true);
     } catch (err: any) {
       showToast(err.message, 'error');
@@ -746,6 +814,9 @@ const styles = StyleSheet.create({
   statusAvailable: {
     backgroundColor: 'rgba(11, 107, 79, 0.92)',
   },
+  statusUpcoming: {
+    backgroundColor: 'rgba(180, 83, 9, 0.92)',
+  },
   statusTaken: {
     backgroundColor: 'rgba(26, 26, 24, 0.90)',
   },
@@ -773,6 +844,17 @@ const styles = StyleSheet.create({
     paddingHorizontal: 8,
     paddingVertical: 4,
     borderRadius: RADIUS.full,
+  },
+  soundToggleBtn: {
+    position: 'absolute',
+    bottom: 12,
+    right: 12,
+    width: 32,
+    height: 32,
+    borderRadius: 16,
+    backgroundColor: 'rgba(0, 0, 0, 0.65)',
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   cardBody: {
     padding: SPACING.md,

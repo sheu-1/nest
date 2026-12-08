@@ -67,7 +67,7 @@ const ONBOARDING_SLIDES = [
   {
     id: '2',
     title: 'Chat directly',
-    description: 'Message landlords directly in the app. No phone numbers needed.',
+    description: 'Message owners directly in the app. No phone numbers needed.',
     Art: ArtChat,
   },
   {

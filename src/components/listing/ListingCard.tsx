@@ -4,6 +4,7 @@ import {
   StyleSheet, 
   Image, 
   TouchableOpacity, 
+  Pressable,
   Animated,
   Dimensions,
   Linking,
@@ -20,8 +21,22 @@ import { useTheme } from '../../hooks/useTheme';
 import { Text } from '../ui/Typography';
 import { useAuth } from '../../context/AuthContext';
 import { useRouter } from 'expo-router';
-import { VerifiedCheckmark } from '../ui/VerificationBadge';
 import { getOrCreateConversation } from '../../hooks/useMessages';
+
+const formatPostedDate = (raw?: string) => {
+  if (!raw) return 'Recently';
+  const d = new Date(raw);
+  if (isNaN(d.getTime())) return raw;
+  const diffMs = Date.now() - d.getTime();
+  const mins = Math.floor(diffMs / 60000);
+  if (mins < 1) return 'Just now';
+  if (mins < 60) return `${mins}m ago`;
+  const hrs = Math.floor(mins / 60);
+  if (hrs < 24) return `${hrs}h ago`;
+  const days = Math.floor(hrs / 24);
+  if (days < 7) return `${days}d ago`;
+  return d.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
+};
 
 const { width } = Dimensions.get('window');
 
@@ -39,27 +54,54 @@ const isVideoUri = (uri: string) => {
   );
 };
 
-const FeedVideoItem = ({ uri, style }: { uri: string; style: any }) => {
+const FeedVideoItem = ({
+  uri,
+  style,
+  onPress,
+  onLongPress,
+}: {
+  uri: string;
+  style: any;
+  onPress: () => void;
+  onLongPress?: () => void;
+}) => {
+  const [isMuted, setIsMuted] = useState(true);
   const player = useVideoPlayer(uri, p => {
     p.loop = true;
     p.muted = true;
     p.play();
   });
 
+  const handleToggleSound = () => {
+    const nextMuted = !isMuted;
+    setIsMuted(nextMuted);
+    player.muted = nextMuted;
+  };
+
   return (
     <View style={style}>
-      <VideoView
-        style={{ width: '100%', height: '100%' }}
-        player={player}
-        nativeControls={false}
-        contentFit="cover"
-      />
-      <View style={styles.videoPill}>
+      <Pressable style={{ width: '100%', height: '100%' }} onPress={onPress} onLongPress={onLongPress}>
+        <VideoView
+          style={{ width: '100%', height: '100%' }}
+          player={player}
+          nativeControls={false}
+          contentFit="cover"
+        />
+      </Pressable>
+      <View style={styles.videoPill} pointerEvents="none">
         <Ionicons name="videocam" size={12} color="#FFFFFF" />
         <Text variant="caption" bold style={{ color: '#FFFFFF', marginLeft: 4, fontSize: 11 }}>
           Video
         </Text>
       </View>
+      <TouchableOpacity
+        style={styles.soundToggleBtn}
+        onPress={handleToggleSound}
+        activeOpacity={0.8}
+        hitSlop={10}
+      >
+        <Ionicons name={isMuted ? 'volume-mute' : 'volume-high'} size={17} color="#FFFFFF" />
+      </TouchableOpacity>
     </View>
   );
 };
@@ -193,19 +235,17 @@ export const ListingCard: React.FC<Props> = ({ listing, onPress, onToggleSave, o
       listingImage: listing.images?.[0] || null,
     });
     if (conversationId) {
-      router.push(`/chat/${conversationId}?name=${encodeURIComponent((listing.landlord as any)?.name || 'Landlord')}&listing=${encodeURIComponent(listing.title)}`);
+      router.push(`/chat/${conversationId}?name=${encodeURIComponent((listing.landlord as any)?.name || 'Owner')}&listing=${encodeURIComponent(listing.title)}`);
     }
   };
 
   const handleShare = async () => {
     try {
-      const shareUrl = `https://nesthouse.app/listing/${listing.id}`;
       const priceLabel = listing.listing_purpose === 'sale'
         ? `KSh ${listing.price.toLocaleString()}`
         : `KSh ${listing.price.toLocaleString()}/mo`;
       await Share.share({
-        message: `Check out this property on Nest: ${listing.title} - ${priceLabel}\nLocation: ${formatFriendlyLocation(listing.location)}\n\n${shareUrl}`,
-        url: shareUrl,
+        message: `Check out this property on Nest: ${listing.title} - ${priceLabel}\nLocation: ${formatFriendlyLocation(listing.location)}`,
       });
     } catch (error) {
       console.error('Error sharing', error);
@@ -237,9 +277,6 @@ export const ListingCard: React.FC<Props> = ({ listing, onPress, onToggleSave, o
               <Text variant="body" bold style={{ color: colors.text, fontSize: 14 }}>
                 {listing.landlord.name}
               </Text>
-              {listing.isVerified && (
-                <VerifiedCheckmark size={15} />
-              )}
             </View>
             <TouchableOpacity onPress={() => setShowMap(!showMap)}>
               <Text variant="small" style={{ color: colors.accent, marginTop: 1, fontSize: 12 }}>
@@ -275,24 +312,29 @@ export const ListingCard: React.FC<Props> = ({ listing, onPress, onToggleSave, o
             keyExtractor={(item, index) => index.toString()}
             onScroll={handleImageScroll}
             scrollEventThrottle={16}
-            renderItem={({ item }) => (
-              <TouchableOpacity
-                activeOpacity={0.9}
-                onPress={() => onPress(listing)}
-                onLongPress={() => onLongPress?.(listing)}
-                onPressIn={handlePressIn}
-                onPressOut={handlePressOut}
-              >
-                {isVideoUri(item) ? (
-                  <FeedVideoItem uri={item} style={{ width, height: width * 1.15 }} />
-                ) : (
+            renderItem={({ item }) =>
+              isVideoUri(item) ? (
+                <FeedVideoItem
+                  uri={item}
+                  style={{ width, height: width * 1.15 }}
+                  onPress={() => onPress(listing)}
+                  onLongPress={() => onLongPress?.(listing)}
+                />
+              ) : (
+                <TouchableOpacity
+                  activeOpacity={0.9}
+                  onPress={() => onPress(listing)}
+                  onLongPress={() => onLongPress?.(listing)}
+                  onPressIn={handlePressIn}
+                  onPressOut={handlePressOut}
+                >
                   <Image
                     source={{ uri: item }}
                     style={{ width, height: width * 1.15 }}
                   />
-                )}
-              </TouchableOpacity>
-            )}
+                </TouchableOpacity>
+              )
+            }
           />
         )}
         {listing.images && listing.images.length > 1 && !showMap && (
@@ -352,18 +394,20 @@ export const ListingCard: React.FC<Props> = ({ listing, onPress, onToggleSave, o
               Upcoming
             </Text>
           )}
-          <Text
-            variant="small"
-            bold
-            style={[
-              styles.statusBadge,
-              listing.status === 'Available' || !listing.status
-                ? { backgroundColor: colors.successLight, color: colors.success }
-                : { backgroundColor: colors.errorLight, color: colors.error }
-            ]}
-          >
-            {listing.status || 'Available'}
-          </Text>
+          {(listing.listing_purpose !== 'offplan' || (listing.available === true && listing.status === 'Available')) && (
+            <Text
+              variant="small"
+              bold
+              style={[
+                styles.statusBadge,
+                listing.status === 'Available' || !listing.status
+                  ? { backgroundColor: colors.successLight, color: colors.success }
+                  : { backgroundColor: colors.errorLight, color: colors.error }
+              ]}
+            >
+              {listing.status || 'Available'}
+            </Text>
+          )}
         </Animated.View>
       </View>
 
@@ -383,7 +427,7 @@ export const ListingCard: React.FC<Props> = ({ listing, onPress, onToggleSave, o
             <Text style={{ color: colors.mutedText }}>
               {listing.description.length > 120 
                 ? `${listing.description.substring(0, 120)}...` 
-                : listing.description || "Beautiful property located in the heart of Nairobi."}
+                : listing.description || 'Tap to view full property details.'}
             </Text>
           </Text>
         </View>
@@ -397,7 +441,7 @@ export const ListingCard: React.FC<Props> = ({ listing, onPress, onToggleSave, o
 
         {/* Posted time */}
         <Text variant="small" style={{ color: colors.mutedText, fontSize: 10, textTransform: 'uppercase', marginTop: 6, letterSpacing: 0.3 }}>
-          {listing.postedAt || "2 days ago"}
+          {formatPostedDate(listing.postedAt)}
         </Text>
       </View>
     </Animated.View>
@@ -480,6 +524,17 @@ const styles = StyleSheet.create({
     borderRadius: RADIUS.full,
     paddingHorizontal: 10,
     paddingVertical: 4,
+  },
+  soundToggleBtn: {
+    position: 'absolute',
+    bottom: 14,
+    right: 14,
+    width: 34,
+    height: 34,
+    borderRadius: 17,
+    backgroundColor: 'rgba(0,0,0,0.65)',
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   captionSection: {
     paddingHorizontal: SPACING.md,

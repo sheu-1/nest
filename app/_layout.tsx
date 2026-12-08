@@ -208,7 +208,6 @@ function RootLayoutNav() {
         {/* Keep (tabs) registered so existing deep links don't crash */}
         <Stack.Screen name="(tabs)" />
         <Stack.Screen name="listing/[id]" />
-        <Stack.Screen name="(landlord)/verify-id" options={{ presentation: 'modal' }} />
       </Stack>
 
       {(isLoading || showSplash) && (
