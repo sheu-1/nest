@@ -258,35 +258,71 @@ export const PostListingForm: React.FC<Props> = ({ onClose, onSubmit, initialDat
     return null;
   };
 
-  // ── Google Reverse Geocoding ──────────────────────────────────
+  // ── Seamless Reverse Geocoding (Google -> Device -> Nominatim -> Kenya Fallback) ──
+  const getNearestFallbackPlace = (lat: number, lng: number): string => {
+    let closest = FALLBACK_KENYA_PLACES[0];
+    let minDist = Infinity;
+    for (const p of FALLBACK_KENYA_PLACES) {
+      const dist = Math.pow(p.lat - lat, 2) + Math.pow(p.lng - lng, 2);
+      if (dist < minDist) {
+        minDist = dist;
+        closest = p;
+      }
+    }
+    return closest.description;
+  };
+
   const getReverseGeocode = async (lat: number, lng: number): Promise<string> => {
     if (MAPS_API_KEY) {
       try {
         const url = `https://maps.googleapis.com/maps/api/geocode/json?latlng=${lat},${lng}&key=${MAPS_API_KEY}&language=en`;
         const res = await fetch(url);
         const json = await res.json();
-        if (json.results && json.results.length > 0) {
+        if (json.status === 'OK' && json.results && json.results.length > 0) {
           return json.results[0].formatted_address;
         }
       } catch (e) {
         console.warn('Google reverse geocode error:', e);
       }
     }
-    // Fallback to expo-location
+    // Try native device geocoder without prompting unnecessarily
     try {
-      const { status } = await Location.requestForegroundPermissionsAsync();
-      if (status === 'granted') {
-        const res = await Location.reverseGeocodeAsync({ latitude: lat, longitude: lng });
-        if (res && res.length > 0) {
-          const loc = res[0];
-          const parts = [loc.name || loc.street, loc.subregion || loc.city || loc.region].filter(Boolean);
-          return parts.join(', ');
-        }
+      const res = await Location.reverseGeocodeAsync({ latitude: lat, longitude: lng });
+      if (res && res.length > 0) {
+        const loc = res[0];
+        const parts = [
+          loc.street || loc.name,
+          loc.district || loc.subregion || loc.city || loc.region,
+        ].filter(Boolean);
+        const uniqueParts = Array.from(new Set(parts));
+        if (uniqueParts.length > 0) return uniqueParts.join(', ');
       }
     } catch (e) {
       console.warn('Expo reverse geocode error:', e);
     }
-    return `${lat.toFixed(5)}, ${lng.toFixed(5)}`;
+    // Free OpenStreetMap Nominatim fallback (works without Google billing)
+    try {
+      const nomUrl = `https://nominatim.openstreetmap.org/reverse?format=json&lat=${lat}&lon=${lng}&zoom=16&addressdetails=1`;
+      const res = await fetch(nomUrl, {
+        headers: { 'User-Agent': 'NestKenyaApp/1.0', Accept: 'application/json' },
+      });
+      if (res.ok) {
+        const data = await res.json();
+        const a = data?.address;
+        if (a) {
+          const area = a.neighbourhood || a.suburb || a.road || a.residential || a.town || a.village;
+          const city = a.city || a.county || a.state_district || a.state;
+          const label = Array.from(new Set([area, city].filter(Boolean))).join(', ');
+          if (label) return label;
+        }
+        if (data?.display_name) {
+          return String(data.display_name).split(',').slice(0, 3).map((s: string) => s.trim()).join(', ');
+        }
+      }
+    } catch (e) {
+      console.warn('Nominatim reverse geocode error:', e);
+    }
+    return getNearestFallbackPlace(lat, lng);
   };
 
   const handleLocationChange = (text: string) => {
@@ -320,6 +356,8 @@ export const PostListingForm: React.FC<Props> = ({ onClose, onSubmit, initialDat
 
   const handleMapTap = async (e: any) => {
     const { latitude, longitude } = e.nativeEvent.coordinate;
+    setShowSuggestions(false);
+    setSuggestions([]);
     setIsReverseGeocoding(true);
     const previousLocation = formData.location;
     setFormData(prev => ({
@@ -327,6 +365,7 @@ export const PostListingForm: React.FC<Props> = ({ onClose, onSubmit, initialDat
       coords: { latitude, longitude },
       location: 'Locating…',
     }));
+    mapPickerRef.current?.animateToRegion({ latitude, longitude, latitudeDelta: 0.012, longitudeDelta: 0.012 }, 350);
     const name = await getReverseGeocode(latitude, longitude);
     setFormData(prev => ({
       ...prev,
@@ -337,6 +376,8 @@ export const PostListingForm: React.FC<Props> = ({ onClose, onSubmit, initialDat
   };
 
   const handleUseCurrentLocation = async () => {
+    setShowSuggestions(false);
+    setSuggestions([]);
     setIsLocatingGps(true);
     try {
       const { status } = await Location.requestForegroundPermissionsAsync();
@@ -601,6 +642,8 @@ export const PostListingForm: React.FC<Props> = ({ onClose, onSubmit, initialDat
           <Marker
             coordinate={formData.coords}
             pinColor={COLORS.brand}
+            draggable
+            onDragEnd={handleMapTap}
           />
         </MapView>
 

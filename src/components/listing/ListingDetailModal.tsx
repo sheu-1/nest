@@ -417,7 +417,7 @@ export const ListingDetailModal: React.FC<Props> = ({
 
             <View style={styles.divider} />
 
-             <View style={styles.section}>
+            <View style={styles.section}>
               <Text variant="h2" style={{ marginBottom: SPACING.md }}>Location</Text>
               <TouchableOpacity activeOpacity={0.9} onPress={openDirections} style={styles.mapContainer}>
                 <MapView
@@ -434,7 +434,7 @@ export const ListingDetailModal: React.FC<Props> = ({
                   cacheEnabled={true}
                   liteMode={true}
                 >
-                  <Marker 
+                  <Marker
                     coordinate={{
                       latitude: destLat,
                       longitude: destLng,
@@ -442,11 +442,21 @@ export const ListingDetailModal: React.FC<Props> = ({
                     pinColor={COLORS.brand}
                   />
                 </MapView>
-                <View style={styles.mapOverlay}>
-                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-                    <Ionicons name="navigate-circle-outline" size={18} color={COLORS.brand} />
-                    <Text variant="body" bold>{formatFriendlyLocation(listing.location)} (Tap for directions)</Text>
-                  </View>
+              </TouchableOpacity>
+              <TouchableOpacity
+                activeOpacity={0.85}
+                onPress={openDirections}
+                style={[styles.directionsBelowBtn, { backgroundColor: colors.surface, borderColor: colors.hairline }]}
+              >
+                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, flex: 1 }}>
+                  <Ionicons name="navigate-circle-outline" size={20} color={colors.accent} />
+                  <Text variant="body" bold color={colors.text} numberOfLines={1} style={{ flex: 1 }}>
+                    {formatFriendlyLocation(listing.location)}
+                  </Text>
+                </View>
+                <View style={[styles.directionsPill, { backgroundColor: colors.accentLight }]}>
+                  <Text variant="small" bold style={{ color: colors.accent }}>Tap for directions</Text>
+                  <Ionicons name="open-outline" size={13} color={colors.accent} style={{ marginLeft: 4 }} />
                 </View>
               </TouchableOpacity>
             </View>
@@ -869,14 +879,23 @@ const styles = StyleSheet.create({
   miniMap: {
     flex: 1,
   },
-  mapOverlay: {
-    position: 'absolute',
-    bottom: 0,
-    left: 0,
-    right: 0,
-    backgroundColor: 'rgba(36, 21, 14, 0.9)',
-    padding: SPACING.sm,
+  directionsBelowBtn: {
+    flexDirection: 'row',
     alignItems: 'center',
+    justifyContent: 'space-between',
+    marginTop: SPACING.sm,
+    paddingHorizontal: SPACING.md,
+    paddingVertical: SPACING.sm + 2,
+    borderRadius: RADIUS.md,
+    borderWidth: 1,
+    gap: SPACING.sm,
+  },
+  directionsPill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+    borderRadius: RADIUS.full,
   },
   // Directions modal styles
   dirModal: {

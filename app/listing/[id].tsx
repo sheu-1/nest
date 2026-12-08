@@ -248,6 +248,16 @@ export default function ListingDetailScreen() {
     }
   };
 
+  const handleOpenDirections = () => {
+    if (!listing) return;
+    const dest =
+      listing.latitude != null && listing.longitude != null
+        ? `${listing.latitude},${listing.longitude}`
+        : encodeURIComponent(formatFriendlyLocation(listing.location) + ', Kenya');
+    const url = `https://www.google.com/maps/dir/?api=1&destination=${dest}&travelmode=driving`;
+    Linking.openURL(url).catch(() => Alert.alert('Error', 'Could not open maps application.'));
+  };
+
   const handleShare = async () => {
     if (!listing) return;
     try {
@@ -501,7 +511,7 @@ export default function ListingDetailScreen() {
 
           <View style={styles.section}>
             <Text variant="h2" style={{ marginBottom: SPACING.md }}>Location</Text>
-            <View style={styles.mapContainer}>
+            <TouchableOpacity activeOpacity={0.9} onPress={handleOpenDirections} style={styles.mapContainer}>
               <MapView
                 provider={PROVIDER_GOOGLE}
                 style={styles.miniMap}
@@ -522,7 +532,23 @@ export default function ListingDetailScreen() {
                   pinColor={COLORS.brand}
                 />
               </MapView>
-            </View>
+            </TouchableOpacity>
+            <TouchableOpacity
+              activeOpacity={0.85}
+              onPress={handleOpenDirections}
+              style={[styles.directionsBelowBtn, { backgroundColor: colors.surface, borderColor: colors.hairline }]}
+            >
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, flex: 1 }}>
+                <Ionicons name="navigate-circle-outline" size={20} color={colors.accent} />
+                <Text variant="body" bold color={colors.text} numberOfLines={1} style={{ flex: 1 }}>
+                  {formatFriendlyLocation(listing.location)}
+                </Text>
+              </View>
+              <View style={[styles.directionsPill, { backgroundColor: colors.accentLight }]}>
+                <Text variant="small" bold style={{ color: colors.accent }}>Tap for directions</Text>
+                <Ionicons name="open-outline" size={13} color={colors.accent} style={{ marginLeft: 4 }} />
+              </View>
+            </TouchableOpacity>
           </View>
 
           <View style={styles.landlordCard}>
@@ -789,6 +815,24 @@ const styles = StyleSheet.create({
   },
   miniMap: {
     flex: 1,
+  },
+  directionsBelowBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginTop: SPACING.sm,
+    paddingHorizontal: SPACING.md,
+    paddingVertical: SPACING.sm + 2,
+    borderRadius: RADIUS.md,
+    borderWidth: 1,
+    gap: SPACING.sm,
+  },
+  directionsPill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+    borderRadius: RADIUS.full,
   },
   landlordCard: {
     flexDirection: 'row',
